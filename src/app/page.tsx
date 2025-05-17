@@ -1,3 +1,5 @@
+'use client';
+
 import { DollarSign, PackageSearch, ShoppingCart, TrendingUp, ListChecks, AlertTriangle } from 'lucide-react';
 import PageTitle from '@/components/page-title';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -8,6 +10,7 @@ import type { DailySale, Transaction, StockLevel } from '@/types';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart"
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer } from "recharts"
 import { ChartConfig } from "@/components/ui/chart";
+import { cn } from '@/lib/utils';
 
 const mockDailySales: DailySale[] = [
   { date: '2024-07-01', totalRevenue: 1250.75, itemsSold: 30 },
@@ -134,7 +137,7 @@ export default function DashboardPage() {
                   </Badge>
                 </div>
                 <Progress 
-                  value={(item.currentStock / (item.lowStockThreshold * 2 + item.currentStock === 0 ? 1 : item.currentStock)) * 100} // Simple progress logic
+                  value={(item.currentStock / (item.lowStockThreshold * 2 + (item.currentStock === 0 ? 1 : item.currentStock))) * 100} // Ensure divisor is not zero for progress
                   className={cn(
                     "h-2",
                     item.status === 'Out of Stock' && "bg-destructive/30 [&>div]:bg-destructive",
