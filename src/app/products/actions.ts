@@ -4,6 +4,8 @@
 import type { Product } from '@/types';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
+import { mockDailySales } from '@/lib/data-store'; // Import shared sales data
+import { format } from 'date-fns'; // For date formatting
 
 // Mock company IDs
 const MOCK_COMPANY_ID_1 = 'comp_alpha_corp_123';
@@ -181,7 +183,28 @@ export async function sellProduct(formData: FormData, companyId: string) {
   mockProducts[productIndex].stock -= quantity;
   console.log(`Sold ${quantity} of ${mockProducts[productIndex].name} for company ${companyId}. New stock: ${mockProducts[productIndex].stock}`);
   
-  // TODO: Add logic to record this sale for dashboard revenue/items sold metrics if needed in the future
+  // Update mockDailySales
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const productPrice = mockProducts[productIndex].price;
+  const saleAmount = quantity * productPrice;
+
+  let todaySaleEntry = mockDailySales.find(sale => sale.date === today && sale.companyId === companyId);
+
+  if (todaySaleEntry) {
+    todaySaleEntry.itemsSold += quantity;
+    todaySaleEntry.totalRevenue += saleAmount;
+  } else {
+    mockDailySales.push({
+      date: today,
+      itemsSold: quantity,
+      totalRevenue: saleAmount,
+      companyId: companyId,
+    });
+  }
+  console.log(`Updated/Created sales entry for ${today}, company ${companyId}:`, mockDailySales.find(s => s.date === today && s.companyId === companyId));
+  // To see all sales data after an update (for debugging purposes):
+  // import { logAllSales } from '@/lib/data-store';
+  // logAllSales();
   
   revalidatePath('/products');
   revalidatePath('/');
@@ -216,5 +239,3 @@ export async function restockProduct(formData: FormData, companyId: string) {
   revalidatePath('/');
   return { success: true, product: mockProducts[productIndex] };
 }
-
-    

@@ -4,20 +4,14 @@
 import PageTitle from '@/components/page-title';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import type { DailySale, Product } from '@/types'; // Updated to Product
+import type { Product } from '@/types'; // Updated to Product
 import { useEffect, useState } from 'react';
-import { Package, AlertTriangle, DollarSign } from 'lucide-react'; // Removed Building icon
+import { Package, AlertTriangle, DollarSign } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getProducts } from '@/app/products/actions'; // Import getProducts
+import { getProducts } from '@/app/products/actions';
+import { mockDailySales } from '@/lib/data-store'; // Import shared sales data
+import type { DailySale } from '@/types';
 
-// Mock data for sales - In a real app, this would be fetched based on companyId
-const mockDailySales: DailySale[] = [
-  { date: '2024-05-01', totalRevenue: 1200, itemsSold: 50, companyId: 'comp_alpha_corp_123' },
-  { date: '2024-05-02', totalRevenue: 1500, itemsSold: 65, companyId: 'comp_alpha_corp_123' },
-  { date: '2024-05-03', totalRevenue: 900, itemsSold: 40, companyId: 'comp_beta_inc_456' },
-  { date: '2024-05-04', totalRevenue: 1800, itemsSold: 75, companyId: 'comp_alpha_corp_123' },
-  // ... add more data for different companies
-];
 
 const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 
@@ -80,9 +74,14 @@ export default function DashboardPage() {
           setOutOfStockItems(outOfStockCount);
 
           // Filter mock daily sales data based on the current company
+          // mockDailySales is now imported from the shared store
           const relevantDailySales = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
           setCompanyDailySales(relevantDailySales);
-          setTotalRevenue(relevantDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0));
+          
+          // Calculate total revenue for the current company from its sales records
+          const companyTotalRevenue = relevantDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0);
+          setTotalRevenue(companyTotalRevenue);
+
         } catch (error) {
           console.error("DashboardPage: Error fetching product data", error);
           // Optionally set an error state and display a message to the user
@@ -92,7 +91,8 @@ export default function DashboardPage() {
       };
       fetchData();
     }
-  }, [currentCompanyId]);
+  }, [currentCompanyId]); // This effect re-runs when currentCompanyId changes.
+                           // Re-render of this component due to revalidatePath('/') will also make it use the fresh mockDailySales from the store.
 
   if (isLoadingAuth || isLoadingData) {
     return (
@@ -106,6 +106,7 @@ export default function DashboardPage() {
   }
   
   if (!currentCompanyId) {
+    // This condition should ideally be caught by isLoadingAuth or the redirect in the first useEffect
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -126,7 +127,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">Based on mock sales data</p>
+            <p className="text-xs text-muted-foreground">Total for your company</p>
           </CardContent>
         </Card>
         <Card>
@@ -164,14 +165,14 @@ export default function DashboardPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Sales Overview (Last 7 Days)</CardTitle>
-            <CardDescription>Mock revenue per day for your company.</CardDescription>
+            <CardTitle>Sales Overview</CardTitle>
+            <CardDescription>Daily revenue for your company.</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={companyDailySales}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+                <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
                 <YAxis />
                 <Tooltip formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]} />
                 <Legend />
@@ -182,14 +183,14 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Items Sold (Last 7 Days)</CardTitle>
-            <CardDescription>Mock number of items sold per day by your company.</CardDescription>
+            <CardTitle>Items Sold</CardTitle>
+            <CardDescription>Daily items sold by your company.</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={companyDailySales}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+                <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
                 <YAxis />
                 <Tooltip formatter={(value: number) => [value, "Items Sold"]} />
                 <Legend />
