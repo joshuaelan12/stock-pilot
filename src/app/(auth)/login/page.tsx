@@ -59,16 +59,29 @@ export default function LoginPage() {
     const result = await loginUser(formData); 
     
     if (result.success && result.user) {
-      toast({
-        title: 'Login Successful',
-        description: `Welcome back, ${result.user.companyName}! Redirecting to dashboard...`,
-      });
-      // SIMULATION: Store companyId in localStorage. In a real app, use secure session/context.
-      if (result.user.companyId) {
-        localStorage.setItem('currentCompanyId', result.user.companyId);
-        localStorage.setItem('currentCompanyName', result.user.companyName);
+      const companyId = result.user.companyId;
+      const companyName = result.user.companyName;
+
+      // Stricter check for companyId and companyName before proceeding
+      if (companyId && companyId.startsWith('comp_') && companyName && companyName.length >= 2) {
+        toast({
+          title: 'Login Successful',
+          description: `Welcome back, ${companyName}! Redirecting to dashboard...`,
+        });
+        localStorage.setItem('currentCompanyId', companyId);
+        localStorage.setItem('currentCompanyName', companyName);
+        console.log('LoginPage: Stored to localStorage:', { companyId, companyName });
+        router.push('/'); 
+      } else {
+        // This case indicates an issue with the user data returned from the server action
+        console.error('LoginPage: Invalid company data from loginUser action:', result.user);
+        toast({
+          title: 'Login Error',
+          description: 'Failed to retrieve valid company information. Please try again or contact support.',
+          variant: 'destructive',
+        });
+        setIsSubmitting(false); // Ensure submit button is re-enabled
       }
-      router.push('/'); 
     } else {
       const errorMessage = typeof result.error === 'string' 
         ? result.error 
@@ -78,8 +91,8 @@ export default function LoginPage() {
         description: errorMessage,
         variant: 'destructive',
       });
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   }
 
   return (
@@ -140,4 +153,3 @@ export default function LoginPage() {
     </Card>
   );
 }
-
