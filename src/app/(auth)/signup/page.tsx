@@ -2,6 +2,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -39,6 +40,7 @@ type SignupFormValues = z.infer<typeof signupFormSchema>;
 
 export default function SignupPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<SignupFormValues>({
@@ -62,13 +64,16 @@ export default function SignupPage() {
     if (result.success) {
       toast({
         title: 'Signup Successful',
-        description: 'Your account has been created. You can now log in.',
+        description: 'Your account has been created. Redirecting to login...',
       });
-      // Here you would typically redirect the user, e.g., router.push('/login');
+      router.push('/login');
     } else {
+      const errorMessage = typeof result.error === 'string' 
+        ? result.error
+        : (result.error && (result.error.companyName?.[0] || result.error.email?.[0] || result.error.password?.[0])) || 'Could not create account. Please try again.';
       toast({
         title: 'Signup Failed',
-        description: result.error || 'Could not create account. Please try again.',
+        description: errorMessage,
         variant: 'destructive',
       });
     }

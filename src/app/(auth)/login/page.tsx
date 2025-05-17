@@ -2,6 +2,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -38,6 +39,7 @@ type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<LoginFormValues>({
@@ -54,21 +56,21 @@ export default function LoginPage() {
     formData.append('email', data.email);
     formData.append('password', data.password);
 
-    // In a real app, you would redirect or handle session here
-    // For now, we just show a toast.
-    // Router.push('/dashboard') could be used after successful login.
     const result = await loginUser(formData); 
     
     if (result.success) {
       toast({
         title: 'Login Successful',
-        description: 'Welcome back!',
+        description: 'Welcome back! Redirecting to dashboard...',
       });
-      // Here you would typically redirect the user, e.g., router.push('/');
+      router.push('/'); 
     } else {
+      const errorMessage = typeof result.error === 'string' 
+        ? result.error 
+        : (result.error && (result.error.email?.[0] || result.error.password?.[0])) || 'Invalid email or password. Please try again.';
       toast({
         title: 'Login Failed',
-        description: result.error || 'Invalid email or password. Please try again.',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
