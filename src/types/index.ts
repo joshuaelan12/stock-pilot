@@ -16,12 +16,13 @@ export interface Product {
 
 export interface Transaction {
   id: string;
+  productId: string;
   productName: string;
+  type: 'sale' | 'restock';
   quantity: number;
-  type: 'sale' | 'restock' | 'adjustment';
-  amount: number; // Total transaction amount for sales
+  amount?: number; // Total transaction amount for sales (optional for restock)
   timestamp: string; // ISO Date string
-  companyId: string; // Added for multi-tenancy
+  companyId: string; 
 }
 
 export interface DailySale {
@@ -47,4 +48,3 @@ export interface User {
   password?: string; // Only for mock purposes, DO NOT store plain text passwords in real apps
   companyId: string; // Added for multi-tenancy
 }
-

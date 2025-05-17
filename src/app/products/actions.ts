@@ -1,10 +1,10 @@
 
 'use server';
 
-import type { Product } from '@/types';
+import type { Product, Transaction } from '@/types';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { mockDailySales } from '@/lib/data-store'; // Import shared sales data
+import { mockDailySales, mockTransactions } from '@/lib/data-store'; // Import shared sales and transactions data
 import { format } from 'date-fns'; // For date formatting
 
 // Mock company IDs
@@ -173,20 +173,20 @@ export async function sellProduct(formData: FormData, companyId: string) {
   if (productIndex === -1) {
     return { success: false, errors: { form: ['Product not found.'] } };
   }
-  if (mockProducts[productIndex].companyId !== companyId) {
+  const product = mockProducts[productIndex];
+  if (product.companyId !== companyId) {
     return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
   }
-  if (mockProducts[productIndex].stock < quantity) {
+  if (product.stock < quantity) {
     return { success: false, errors: { quantity: ['Cannot sell more than available stock.'] } };
   }
 
-  mockProducts[productIndex].stock -= quantity;
-  console.log(`Sold ${quantity} of ${mockProducts[productIndex].name} for company ${companyId}. New stock: ${mockProducts[productIndex].stock}`);
+  product.stock -= quantity;
+  console.log(`Sold ${quantity} of ${product.name} for company ${companyId}. New stock: ${product.stock}`);
   
   // Update mockDailySales
   const today = format(new Date(), 'yyyy-MM-dd');
-  const productPrice = mockProducts[productIndex].price;
-  const saleAmount = quantity * productPrice;
+  const saleAmount = quantity * product.price;
 
   let todaySaleEntry = mockDailySales.find(sale => sale.date === today && sale.companyId === companyId);
 
@@ -201,14 +201,24 @@ export async function sellProduct(formData: FormData, companyId: string) {
       companyId: companyId,
     });
   }
-  console.log(`Updated/Created sales entry for ${today}, company ${companyId}:`, mockDailySales.find(s => s.date === today && s.companyId === companyId));
-  // To see all sales data after an update (for debugging purposes):
-  // import { logAllSales } from '@/lib/data-store';
-  // logAllSales();
+  
+  // Create transaction record
+  const transaction: Transaction = {
+    id: `T${String(Date.now()).slice(-5)}${String(Math.floor(Math.random()*900)+100)}`,
+    productId: product.id,
+    productName: product.name,
+    type: 'sale',
+    quantity: quantity,
+    amount: saleAmount,
+    timestamp: new Date().toISOString(),
+    companyId: companyId,
+  };
+  mockTransactions.push(transaction);
+  console.log(`Transaction recorded for company ${companyId}:`, transaction);
   
   revalidatePath('/products');
   revalidatePath('/');
-  return { success: true, product: mockProducts[productIndex] };
+  return { success: true, product: product };
 }
 
 export async function restockProduct(formData: FormData, companyId: string) {
@@ -228,14 +238,30 @@ export async function restockProduct(formData: FormData, companyId: string) {
   if (productIndex === -1) {
     return { success: false, errors: { form: ['Product not found.'] } };
   }
-  if (mockProducts[productIndex].companyId !== companyId) {
+  
+  const product = mockProducts[productIndex];
+  if (product.companyId !== companyId) {
     return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
   }
 
-  mockProducts[productIndex].stock += quantity;
-  console.log(`Restocked ${quantity} of ${mockProducts[productIndex].name} for company ${companyId}. New stock: ${mockProducts[productIndex].stock}`);
+  product.stock += quantity;
+  console.log(`Restocked ${quantity} of ${product.name} for company ${companyId}. New stock: ${product.stock}`);
   
+  // Create transaction record
+  const transaction: Transaction = {
+    id: `T${String(Date.now()).slice(-5)}${String(Math.floor(Math.random()*900)+100)}`,
+    productId: product.id,
+    productName: product.name,
+    type: 'restock',
+    quantity: quantity,
+    // amount is optional, not typically set for restock
+    timestamp: new Date().toISOString(),
+    companyId: companyId,
+  };
+  mockTransactions.push(transaction);
+  console.log(`Transaction recorded for company ${companyId}:`, transaction);
+
   revalidatePath('/products');
   revalidatePath('/');
-  return { success: true, product: mockProducts[productIndex] };
+  return { success: true, product: product };
 }

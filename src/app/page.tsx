@@ -1,17 +1,18 @@
-
 'use client';
 
 import PageTitle from '@/components/page-title';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import type { Product } from '@/types'; // Updated to Product
+import type { Product, Transaction } from '@/types';
 import { useEffect, useState } from 'react';
-import { Package, AlertTriangle, DollarSign } from 'lucide-react';
+import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getProducts } from '@/app/products/actions';
-import { mockDailySales } from '@/lib/data-store'; // Import shared sales data
+import { mockDailySales, mockTransactions } from '@/lib/data-store'; 
 import type { DailySale } from '@/types';
-
+import { format } from 'date-fns';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 
@@ -22,11 +23,17 @@ export default function DashboardPage() {
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingData, setIsLoadingData] = useState(true);
   
-  const [totalProducts, setTotalProducts] = useState(0);
-  const [lowStockItems, setLowStockItems] = useState(0);
-  const [outOfStockItems, setOutOfStockItems] = useState(0);
-  const [totalRevenue, setTotalRevenue] = useState(0);
-  const [companyDailySales, setCompanyDailySales] = useState<DailySale[]>([]);
+  const [companyProducts, setCompanyProducts] = useState<Product[]>([]);
+  // Product-derived stats will be calculated from companyProducts
+  let totalProducts = 0;
+  let lowStockItems = 0;
+  let outOfStockItems = 0;
+
+  // Sales and Transaction data will be filtered directly in render
+  let currentCompanySalesData: DailySale[] = [];
+  let currentTotalRevenue = 0;
+  let currentCompanyTransactions: Transaction[] = [];
+
 
   useEffect(() => {
     const storedCompanyId = localStorage.getItem('currentCompanyId');
@@ -57,42 +64,42 @@ export default function DashboardPage() {
       setIsLoadingData(true);
       const fetchData = async () => {
         try {
-          // Fetch products for the current company
           const products: Product[] = await getProducts(currentCompanyId);
-          setTotalProducts(products.length);
-
-          let lowStockCount = 0;
-          let outOfStockCount = 0;
-          products.forEach(product => {
-            if (product.stock === 0) {
-              outOfStockCount++;
-            } else if (product.stock <= (product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)) {
-              lowStockCount++;
-            }
-          });
-          setLowStockItems(lowStockCount);
-          setOutOfStockItems(outOfStockCount);
-
-          // Filter mock daily sales data based on the current company
-          // mockDailySales is now imported from the shared store
-          const relevantDailySales = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
-          setCompanyDailySales(relevantDailySales);
-          
-          // Calculate total revenue for the current company from its sales records
-          const companyTotalRevenue = relevantDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0);
-          setTotalRevenue(companyTotalRevenue);
-
+          setCompanyProducts(products);
         } catch (error) {
           console.error("DashboardPage: Error fetching product data", error);
-          // Optionally set an error state and display a message to the user
+          setCompanyProducts([]);
         } finally {
           setIsLoadingData(false);
         }
       };
       fetchData();
     }
-  }, [currentCompanyId]); // This effect re-runs when currentCompanyId changes.
-                           // Re-render of this component due to revalidatePath('/') will also make it use the fresh mockDailySales from the store.
+  }, [currentCompanyId]); 
+
+  if (!isLoadingAuth && currentCompanyId) {
+    // Calculate product stats from companyProducts
+    totalProducts = companyProducts.length;
+    lowStockItems = 0;
+    outOfStockItems = 0;
+    companyProducts.forEach(product => {
+      if (product.stock === 0) {
+        outOfStockItems++;
+      } else if (product.stock <= (product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)) {
+        lowStockItems++;
+      }
+    });
+
+    // Filter sales data
+    currentCompanySalesData = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
+    currentTotalRevenue = currentCompanySalesData.reduce((sum, sale) => sum + sale.totalRevenue, 0);
+
+    // Filter and sort transaction data
+    currentCompanyTransactions = mockTransactions
+      .filter(transaction => transaction.companyId === currentCompanyId)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }
+
 
   if (isLoadingAuth || isLoadingData) {
     return (
@@ -126,7 +133,7 @@ export default function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">${currentTotalRevenue.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Total for your company</p>
           </CardContent>
         </Card>
@@ -162,43 +169,96 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Sales Overview</CardTitle>
-            <CardDescription>Daily revenue for your company.</CardDescription>
+            <CardTitle>Transaction Feed</CardTitle>
+            <CardDescription>Recent stock movements for your company.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={companyDailySales}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
-                <YAxis />
-                <Tooltip formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]} />
-                <Legend />
-                <Bar dataKey="totalRevenue" fill="hsl(var(--primary))" name="Revenue" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {currentCompanyTransactions.length > 0 ? (
+              <ScrollArea className="h-[300px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]"></TableHead>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-right">Date</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {currentCompanyTransactions.map((tx) => (
+                      <TableRow key={tx.id}>
+                        <TableCell>
+                          {tx.type === 'sale' ? <ShoppingCart className="h-5 w-5 text-red-500" /> : <PackagePlus className="h-5 w-5 text-green-500" />}
+                        </TableCell>
+                        <TableCell className="font-medium">{tx.productName}</TableCell>
+                        <TableCell>
+                          <span className={`capitalize px-2 py-1 text-xs rounded-full ${tx.type === 'sale' ? 'bg-red-500/10 text-red-700 dark:text-red-400' : 'bg-green-500/10 text-green-700 dark:text-green-400'}`}>
+                            {tx.type}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">{tx.quantity}</TableCell>
+                        <TableCell className="text-right">{tx.amount ? `$${tx.amount.toFixed(2)}` : '-'}</TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground">
+                          {format(new Date(tx.timestamp), "MMM d, HH:mm")}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-[300px] text-center">
+                <History className="h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">No transactions recorded yet.</p>
+                <p className="text-xs text-muted-foreground">Sales and restocks will appear here.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Items Sold</CardTitle>
-            <CardDescription>Daily items sold by your company.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={companyDailySales}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
-                <YAxis />
-                <Tooltip formatter={(value: number) => [value, "Items Sold"]} />
-                <Legend />
-                <Line type="monotone" dataKey="itemsSold" stroke="hsl(var(--accent))" strokeWidth={2} name="Items Sold" dot={{ r: 4 }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+
+        <div className="space-y-6 lg:col-span-1">
+          <Card>
+            <CardHeader>
+              <CardTitle>Sales Overview</CardTitle>
+              <CardDescription>Daily revenue for your company.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={currentCompanySalesData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+                  <YAxis />
+                  <Tooltip formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]} />
+                  <Legend />
+                  <Bar dataKey="totalRevenue" fill="hsl(var(--primary))" name="Revenue" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Items Sold</CardTitle>
+              <CardDescription>Daily items sold by your company.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={currentCompanySalesData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
+                  <YAxis />
+                  <Tooltip formatter={(value: number) => [value, "Items Sold"]} />
+                  <Legend />
+                  <Line type="monotone" dataKey="itemsSold" stroke="hsl(var(--accent))" strokeWidth={2} name="Items Sold" dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
