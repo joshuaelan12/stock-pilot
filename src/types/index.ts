@@ -9,6 +9,8 @@ export interface Product {
   imageUrl?: string;
   lastRestocked?: string; // ISO Date string
   salesVelocity?: number; // Units sold per day (example)
+  companyId: string; // Added for multi-tenancy
+  dataAiHint?: string;
 }
 
 export interface Transaction {
@@ -18,12 +20,14 @@ export interface Transaction {
   type: 'sale' | 'restock' | 'adjustment';
   amount: number; // Total transaction amount for sales
   timestamp: string; // ISO Date string
+  companyId: string; // Added for multi-tenancy
 }
 
 export interface DailySale {
   date: string; // YYYY-MM-DD
   totalRevenue: number;
   itemsSold: number;
+  companyId: string; // Added for multi-tenancy
 }
 
 export interface StockLevel {
@@ -32,11 +36,14 @@ export interface StockLevel {
   currentStock: number;
   lowStockThreshold: number;
   status: 'In Stock' | 'Low Stock' | 'Out of Stock';
+  companyId: string; // Added for multi-tenancy
 }
 
 export interface User {
   id: string;
   email: string;
-  companyName?: string;
+  companyName: string; // Ensure companyName is not optional
   password?: string; // Only for mock purposes, DO NOT store plain text passwords in real apps
+  companyId: string; // Added for multi-tenancy
 }
+

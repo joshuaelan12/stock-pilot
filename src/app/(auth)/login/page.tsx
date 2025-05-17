@@ -58,11 +58,16 @@ export default function LoginPage() {
 
     const result = await loginUser(formData); 
     
-    if (result.success) {
+    if (result.success && result.user) {
       toast({
         title: 'Login Successful',
-        description: 'Welcome back! Redirecting to dashboard...',
+        description: `Welcome back, ${result.user.companyName}! Redirecting to dashboard...`,
       });
+      // SIMULATION: Store companyId in localStorage. In a real app, use secure session/context.
+      if (result.user.companyId) {
+        localStorage.setItem('currentCompanyId', result.user.companyId);
+        localStorage.setItem('currentCompanyName', result.user.companyName);
+      }
       router.push('/'); 
     } else {
       const errorMessage = typeof result.error === 'string' 
@@ -85,7 +90,7 @@ export default function LoginPage() {
         </div>
         <CardTitle className="text-2xl">Login to StockPilot</CardTitle>
         <CardDescription>
-          Enter your email and password to access your dashboard.
+          Enter your email and password to access your company dashboard.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -135,3 +140,4 @@ export default function LoginPage() {
     </Card>
   );
 }
+

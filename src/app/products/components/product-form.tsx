@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Product } from '@/types';
@@ -28,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { addProduct, updateProduct } from '../actions';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { Loader2 } from 'lucide-react';
 
 const productFormSchema = z.object({
   id: z.string().optional(),
@@ -39,6 +41,7 @@ const productFormSchema = z.object({
   stock: z.coerce.number().int().min(0, { message: 'Stock must be a non-negative integer.' }),
   category: z.string().optional(),
   imageUrl: z.string().url({ message: 'Please enter a valid image URL.' }).optional().or(z.literal('')),
+  dataAiHint: z.string().optional(),
 });
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
@@ -47,10 +50,11 @@ interface ProductFormProps {
   product?: Product | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onFormSubmit: () => void; // Callback to refresh data
+  onFormSubmit: () => void; 
+  companyId: string | null; // Added companyId prop
 }
 
-export function ProductForm({ product, open, onOpenChange, onFormSubmit }: ProductFormProps) {
+export function ProductForm({ product, open, onOpenChange, onFormSubmit, companyId }: ProductFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState(product?.imageUrl || '');
@@ -65,23 +69,31 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
       stock: 0,
       category: '',
       imageUrl: '',
+      dataAiHint: '',
     },
   });
   
   useEffect(() => {
-    if (product) {
-      form.reset(product);
-      setPreviewImageUrl(product.imageUrl || '');
-    } else {
-      form.reset({
-        name: '',
-        description: '',
-        price: 0,
-        stock: 0,
-        category: '',
-        imageUrl: '',
-      });
-      setPreviewImageUrl('');
+    if (open) { // Only reset form when dialog opens
+      if (product) {
+        form.reset({
+          ...product,
+          price: product.price || 0, // Ensure price and stock have defaults
+          stock: product.stock || 0,
+        });
+        setPreviewImageUrl(product.imageUrl || '');
+      } else {
+        form.reset({
+          name: '',
+          description: '',
+          price: 0,
+          stock: 0,
+          category: '',
+          imageUrl: '',
+          dataAiHint: '',
+        });
+        setPreviewImageUrl('');
+      }
     }
   }, [product, form, open]);
 
@@ -89,30 +101,47 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
   useEffect(() => {
     if (currentImageUrl && currentImageUrl.startsWith('http')) {
       setPreviewImageUrl(currentImageUrl);
-    } else if (!currentImageUrl) {
+    } else if (!currentImageUrl && open) { // only update if form is open
        setPreviewImageUrl(product?.imageUrl || 'https://placehold.co/100x100.png?text=No+Image');
     }
-  }, [currentImageUrl, product?.imageUrl]);
+  }, [currentImageUrl, product?.imageUrl, open]);
 
 
   async function onSubmit(data: ProductFormValues) {
+    if (!companyId) {
+      toast({
+        title: 'Error',
+        description: 'Company ID is missing. Cannot save product.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
+      if (value !== undefined && value !== null && value !== '') {
         formData.append(key, String(value));
       }
     });
+    if (data.id) { // For updates, ensure ID is appended if it exists
+        formData.append('id', data.id);
+    }
+
 
     try {
-      const result = product?.id ? await updateProduct(formData) : await addProduct(formData);
+      // Pass companyId to the actions
+      const result = product?.id 
+        ? await updateProduct(formData, companyId) 
+        : await addProduct(formData, companyId);
+
       if (result.success) {
         toast({
           title: product?.id ? 'Product Updated' : 'Product Added',
           description: `${data.name} has been successfully ${product?.id ? 'updated' : 'added'}.`,
         });
-        onFormSubmit(); // Refresh data on parent
-        onOpenChange(false); // Close dialog
+        onFormSubmit(); 
+        onOpenChange(false); 
       } else {
          const errorMessages = result.errors 
           ? Object.values(result.errors).flat().join(', ') 
@@ -194,7 +223,8 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
                   <FormItem>
                     <FormLabel>Price ($)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="e.g., 15.99" {...field} />
+                      <Input type="number" step="0.01" placeholder="e.g., 15.99" {...field} 
+                        onChange={e => field.onChange(parseFloat(e.target.value))} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -207,7 +237,8 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
                   <FormItem>
                     <FormLabel>Stock Quantity</FormLabel>
                     <FormControl>
-                      <Input type="number" step="1" placeholder="e.g., 100" {...field} />
+                      <Input type="number" step="1" placeholder="e.g., 100" {...field} 
+                        onChange={e => field.onChange(parseInt(e.target.value, 10))} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -227,6 +258,19 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
                 </FormItem>
               )}
             />
+             <FormField
+              control={form.control}
+              name="dataAiHint"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Image AI Hint (1-2 words)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. coffee beans" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {previewImageUrl && (
               <div className="mt-2">
                 <Image 
@@ -235,8 +279,13 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
                   width={100} 
                   height={100} 
                   className="rounded-md object-cover"
-                  data-ai-hint="product image"
-                  onError={() => setPreviewImageUrl('https://placehold.co/100x100.png?text=Invalid+URL')}
+                  data-ai-hint={form.getValues('dataAiHint') || "product image"}
+                  onError={() => {
+                    // Only set to placeholder if not already a placeholder to avoid loop
+                    if (!previewImageUrl.includes('placehold.co')) {
+                         setPreviewImageUrl('https://placehold.co/100x100.png?text=Invalid+URL');
+                    }
+                  }}
                 />
               </div>
             )}
@@ -246,7 +295,8 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit }: Produ
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting || !companyId}>
+                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
               </Button>
             </DialogFooter>

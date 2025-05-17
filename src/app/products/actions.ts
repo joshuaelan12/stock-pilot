@@ -1,35 +1,67 @@
+
 'use server';
 
 import type { Product } from '@/types';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 
-// In a real app, this would interact with a database.
-// For now, we'll simulate it.
-let mockProducts: Product[] = [
-  { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans' },
-  { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf' },
-  { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese' },
-  { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil' },
-];
+// Mock company IDs
+const MOCK_COMPANY_ID_1 = 'comp_alpha_corp_123';
+const MOCK_COMPANY_ID_2 = 'comp_beta_inc_456';
+
+
+// --- Start of HMR-Resilient Mock Product Store ---
+declare global {
+  // eslint-disable-next-line no-var
+  var __mockProducts__: Product[] | undefined;
+}
+
+let mockProducts: Product[];
+
+if (process.env.NODE_ENV === 'production') {
+  mockProducts = [
+    { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1 },
+    { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1 },
+    { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2 },
+    { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2 },
+  ];
+} else {
+  if (!global.__mockProducts__) {
+    global.__mockProducts__ = [
+      { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1 },
+      { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1 },
+      { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2 },
+      { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2 },
+    ];
+  }
+  mockProducts = global.__mockProducts__;
+}
+// --- End of HMR-Resilient Mock Product Store ---
 
 const productSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().optional(), // ID is present for updates
   name: z.string().min(1, 'Product name is required'),
   description: z.string().optional(),
   price: z.coerce.number().positive('Price must be positive'),
   stock: z.coerce.number().int().min(0, 'Stock cannot be negative'),
   category: z.string().optional(),
   imageUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  dataAiHint: z.string().optional(),
 });
 
-export async function getProducts(): Promise<Product[]> {
+export async function getProducts(companyId: string): Promise<Product[]> {
   // Simulate API delay
   await new Promise(resolve => setTimeout(resolve, 500));
-  return mockProducts;
+  console.log(`Fetching products for companyId: ${companyId}`);
+  const companyProducts = mockProducts.filter(p => p.companyId === companyId);
+  console.log(`Found ${companyProducts.length} products for companyId ${companyId}:`, companyProducts);
+  return companyProducts;
 }
 
-export async function addProduct(formData: FormData) {
+export async function addProduct(formData: FormData, companyId: string) {
+  if (!companyId) {
+    return { success: false, errors: { form: ['Company ID is missing. Cannot add product.'] } };
+  }
   const rawFormData = Object.fromEntries(formData.entries());
   const validation = productSchema.safeParse(rawFormData);
 
@@ -44,14 +76,21 @@ export async function addProduct(formData: FormData) {
     price: Number(newProductData.price),
     stock: Number(newProductData.stock),
     imageUrl: newProductData.imageUrl || 'https://placehold.co/400x300.png?text=New+Product',
+    dataAiHint: newProductData.dataAiHint || newProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
+    companyId: companyId, // Assign companyId
   };
 
   mockProducts.push(newProduct);
+  console.log(`Product added for company ${companyId}:`, newProduct);
+  console.log('All products:', mockProducts);
   revalidatePath('/products');
   return { success: true, product: newProduct };
 }
 
-export async function updateProduct(formData: FormData) {
+export async function updateProduct(formData: FormData, companyId: string) {
+  if (!companyId) {
+    return { success: false, errors: { form: ['Company ID is missing. Cannot update product.'] } };
+  }
   const rawFormData = Object.fromEntries(formData.entries());
   const validation = productSchema.safeParse(rawFormData);
 
@@ -66,24 +105,40 @@ export async function updateProduct(formData: FormData) {
     return { success: false, errors: { form: ['Product not found'] } };
   }
 
+  if (mockProducts[productIndex].companyId !== companyId) {
+    return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
+  }
+
   mockProducts[productIndex] = {
     ...mockProducts[productIndex],
     ...updatedProductData,
     price: Number(updatedProductData.price),
     stock: Number(updatedProductData.stock),
     imageUrl: updatedProductData.imageUrl || mockProducts[productIndex].imageUrl,
+    dataAiHint: updatedProductData.dataAiHint || mockProducts[productIndex].dataAiHint || updatedProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
+    companyId: companyId, // Ensure companyId remains (though it shouldn't change here)
   };
   
+  console.log(`Product updated for company ${companyId}:`, mockProducts[productIndex]);
   revalidatePath('/products');
   return { success: true, product: mockProducts[productIndex] };
 }
 
-export async function deleteProduct(productId: string) {
+export async function deleteProduct(productId: string, companyId: string) {
+  if (!companyId) {
+    return { success: false, errors: { form: ['Company ID is missing. Cannot delete product.'] } };
+  }
   const productIndex = mockProducts.findIndex(p => p.id === productId);
   if (productIndex === -1) {
     return { success: false, errors: { form: ['Product not found'] } };
   }
+
+  if (mockProducts[productIndex].companyId !== companyId) {
+     return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
+  }
+
   mockProducts.splice(productIndex, 1);
+  console.log(`Product ${productId} deleted for company ${companyId}`);
   revalidatePath('/products');
   return { success: true };
 }
