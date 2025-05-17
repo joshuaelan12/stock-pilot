@@ -4,12 +4,13 @@
 import PageTitle from '@/components/page-title';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import type { DailySale, StockLevel } from '@/types';
+import type { DailySale, Product } from '@/types'; // Updated to Product
 import { useEffect, useState } from 'react';
-import { Package, AlertTriangle, DollarSign, Building } from 'lucide-react';
+import { Package, AlertTriangle, DollarSign } from 'lucide-react'; // Removed Building icon
 import { useRouter } from 'next/navigation';
+import { getProducts } from '@/app/products/actions'; // Import getProducts
 
-// Mock data - In a real app, this would be fetched based on companyId
+// Mock data for sales - In a real app, this would be fetched based on companyId
 const mockDailySales: DailySale[] = [
   { date: '2024-05-01', totalRevenue: 1200, itemsSold: 50, companyId: 'comp_alpha_corp_123' },
   { date: '2024-05-02', totalRevenue: 1500, itemsSold: 65, companyId: 'comp_alpha_corp_123' },
@@ -18,19 +19,14 @@ const mockDailySales: DailySale[] = [
   // ... add more data for different companies
 ];
 
-const mockStockLevels: StockLevel[] = [
-  { productId: 'P001', productName: 'Organic Coffee Beans', currentStock: 75, lowStockThreshold: 20, status: 'In Stock', companyId: 'comp_alpha_corp_123' },
-  { productId: 'P002', productName: 'Artisan Bread Loaf', currentStock: 8, lowStockThreshold: 10, status: 'Low Stock', companyId: 'comp_alpha_corp_123' },
-  { productId: 'P003', productName: 'Gourmet Cheese Selection', currentStock: 15, lowStockThreshold: 10, status: 'In Stock', companyId: 'comp_beta_inc_456' },
-  { productId: 'P004', productName: 'Imported Olive Oil', currentStock: 0, lowStockThreshold: 5, status: 'Out of Stock', companyId: 'comp_alpha_corp_123' },
-  // ... add more data
-];
+const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 
 export default function DashboardPage() {
   const router = useRouter();
   const [currentCompanyId, setCurrentCompanyId] = useState<string | null>(null);
   const [currentCompanyName, setCurrentCompanyName] = useState<string | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(true);
   
   const [totalProducts, setTotalProducts] = useState(0);
   const [lowStockItems, setLowStockItems] = useState(0);
@@ -42,8 +38,8 @@ export default function DashboardPage() {
     const storedCompanyId = localStorage.getItem('currentCompanyId');
     const storedCompanyName = localStorage.getItem('currentCompanyName');
 
-    console.log('DashboardPage useEffect: storedCompanyId =', storedCompanyId);
-    console.log('DashboardPage useEffect: storedCompanyName =', storedCompanyName);
+    console.log('DashboardPage auth useEffect: storedCompanyId =', storedCompanyId);
+    console.log('DashboardPage auth useEffect: storedCompanyName =', storedCompanyName);
 
     if (storedCompanyId && storedCompanyId.startsWith('comp_') && storedCompanyName && storedCompanyName.length >= 2) {
       setCurrentCompanyId(storedCompanyId);
@@ -64,31 +60,52 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (currentCompanyId) {
-      // Filter mock data based on the current company
-      const companyStock = mockStockLevels.filter(item => item.companyId === currentCompanyId);
-      const relevantDailySales = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
-      setCompanyDailySales(relevantDailySales);
+      setIsLoadingData(true);
+      const fetchData = async () => {
+        try {
+          // Fetch products for the current company
+          const products: Product[] = await getProducts(currentCompanyId);
+          setTotalProducts(products.length);
 
-      setTotalProducts(companyStock.length);
-      setLowStockItems(companyStock.filter(item => item.status === 'Low Stock').length);
-      setOutOfStockItems(companyStock.filter(item => item.status === 'Out of Stock').length);
-      setTotalRevenue(relevantDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0));
+          let lowStockCount = 0;
+          let outOfStockCount = 0;
+          products.forEach(product => {
+            if (product.stock === 0) {
+              outOfStockCount++;
+            } else if (product.stock <= (product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)) {
+              lowStockCount++;
+            }
+          });
+          setLowStockItems(lowStockCount);
+          setOutOfStockItems(outOfStockCount);
+
+          // Filter mock daily sales data based on the current company
+          const relevantDailySales = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
+          setCompanyDailySales(relevantDailySales);
+          setTotalRevenue(relevantDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0));
+        } catch (error) {
+          console.error("DashboardPage: Error fetching product data", error);
+          // Optionally set an error state and display a message to the user
+        } finally {
+          setIsLoadingData(false);
+        }
+      };
+      fetchData();
     }
   }, [currentCompanyId]);
 
-  if (isLoadingAuth) {
+  if (isLoadingAuth || isLoadingData) {
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="ml-2">Loading authentication details...</p>
+        <p className="ml-2">
+          {isLoadingAuth ? 'Loading authentication details...' : 'Loading dashboard data...'}
+        </p>
       </div>
     );
   }
   
   if (!currentCompanyId) {
-    // This state should ideally be brief or covered by isLoadingAuth if redirection is happening.
-    // If reached, it means useEffect decided not to set companyId and also didn't redirect yet,
-    // or redirect is in progress.
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -104,27 +121,27 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue (Company)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">For your company's sales</p>
+            <p className="text-xs text-muted-foreground">Based on mock sales data</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Products (Company)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Products</CardTitle>
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalProducts}</div>
-            <p className="text-xs text-muted-foreground">Managed by your company</p>
+            <p className="text-xs text-muted-foreground">Products in inventory</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Low Stock Items (Company)</CardTitle>
+            <CardTitle className="text-sm font-medium">Low Stock Items</CardTitle>
             <AlertTriangle className="h-4 w-4 text-yellow-500" />
           </CardHeader>
           <CardContent>
@@ -134,7 +151,7 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Out of Stock (Company)</CardTitle>
+            <CardTitle className="text-sm font-medium">Out of Stock Items</CardTitle>
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
@@ -147,8 +164,8 @@ export default function DashboardPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Sales Overview (Company - Last 7 Days)</CardTitle>
-            <CardDescription>Revenue per day for your company.</CardDescription>
+            <CardTitle>Sales Overview (Last 7 Days)</CardTitle>
+            <CardDescription>Mock revenue per day for your company.</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -165,8 +182,8 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Items Sold (Company - Last 7 Days)</CardTitle>
-            <CardDescription>Number of items sold per day by your company.</CardDescription>
+            <CardTitle>Items Sold (Last 7 Days)</CardTitle>
+            <CardDescription>Mock number of items sold per day by your company.</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>

@@ -42,6 +42,7 @@ const productFormSchema = z.object({
   category: z.string().optional(),
   imageUrl: z.string().url({ message: 'Please enter a valid image URL.' }).optional().or(z.literal('')),
   dataAiHint: z.string().optional(),
+  lowStockThreshold: z.coerce.number().int().min(0, { message: 'Low stock threshold must be a non-negative integer.' }).optional(),
 });
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
@@ -51,7 +52,7 @@ interface ProductFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onFormSubmit: () => void; 
-  companyId: string | null; // Added companyId prop
+  companyId: string | null; 
 }
 
 export function ProductForm({ product, open, onOpenChange, onFormSubmit, companyId }: ProductFormProps) {
@@ -70,16 +71,18 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
       category: '',
       imageUrl: '',
       dataAiHint: '',
+      lowStockThreshold: 10, // Default value for new products
     },
   });
   
   useEffect(() => {
-    if (open) { // Only reset form when dialog opens
+    if (open) { 
       if (product) {
         form.reset({
           ...product,
-          price: product.price || 0, // Ensure price and stock have defaults
+          price: product.price || 0, 
           stock: product.stock || 0,
+          lowStockThreshold: product.lowStockThreshold === undefined ? 10 : product.lowStockThreshold,
         });
         setPreviewImageUrl(product.imageUrl || '');
       } else {
@@ -91,6 +94,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
           category: '',
           imageUrl: '',
           dataAiHint: '',
+          lowStockThreshold: 10, // Default for new product form
         });
         setPreviewImageUrl('');
       }
@@ -101,7 +105,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
   useEffect(() => {
     if (currentImageUrl && currentImageUrl.startsWith('http')) {
       setPreviewImageUrl(currentImageUrl);
-    } else if (!currentImageUrl && open) { // only update if form is open
+    } else if (!currentImageUrl && open) { 
        setPreviewImageUrl(product?.imageUrl || 'https://placehold.co/100x100.png?text=No+Image');
     }
   }, [currentImageUrl, product?.imageUrl, open]);
@@ -121,16 +125,20 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
-        formData.append(key, String(value));
+        // Ensure lowStockThreshold is sent even if it's 0
+        if (key === 'lowStockThreshold' && value === 0) {
+          formData.append(key, '0');
+        } else {
+          formData.append(key, String(value));
+        }
       }
     });
-    if (data.id) { // For updates, ensure ID is appended if it exists
+    if (data.id) { 
         formData.append('id', data.id);
     }
 
 
     try {
-      // Pass companyId to the actions
       const result = product?.id 
         ? await updateProduct(formData, companyId) 
         : await addProduct(formData, companyId);
@@ -215,7 +223,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <FormField
                 control={form.control}
                 name="price"
@@ -238,6 +246,20 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                     <FormLabel>Stock Quantity</FormLabel>
                     <FormControl>
                       <Input type="number" step="1" placeholder="e.g., 100" {...field} 
+                        onChange={e => field.onChange(parseInt(e.target.value, 10))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="lowStockThreshold"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Low Stock At</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="1" placeholder="e.g., 10" {...field} 
                         onChange={e => field.onChange(parseInt(e.target.value, 10))} />
                     </FormControl>
                     <FormMessage />
@@ -281,7 +303,6 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                   className="rounded-md object-cover"
                   data-ai-hint={form.getValues('dataAiHint') || "product image"}
                   onError={() => {
-                    // Only set to placeholder if not already a placeholder to avoid loop
                     if (!previewImageUrl.includes('placehold.co')) {
                          setPreviewImageUrl('https://placehold.co/100x100.png?text=Invalid+URL');
                     }

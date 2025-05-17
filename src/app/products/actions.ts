@@ -20,18 +20,18 @@ let mockProducts: Product[];
 
 if (process.env.NODE_ENV === 'production') {
   mockProducts = [
-    { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1 },
-    { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1 },
-    { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2 },
-    { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2 },
+    { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1, lowStockThreshold: 20 },
+    { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1, lowStockThreshold: 10 },
+    { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2, lowStockThreshold: 10 },
+    { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2, lowStockThreshold: 5 },
   ];
 } else {
   if (!global.__mockProducts__) {
     global.__mockProducts__ = [
-      { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1 },
-      { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1 },
-      { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2 },
-      { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2 },
+      { id: 'P001', name: 'Organic Coffee Beans', description: 'Fair-trade, single-origin Arabica beans.', price: 15.00, stock: 75, category: 'Beverages', imageUrl: 'https://placehold.co/400x300.png?text=Coffee+Beans', dataAiHint: 'coffee beans', companyId: MOCK_COMPANY_ID_1, lowStockThreshold: 20 },
+      { id: 'P002', name: 'Artisan Bread Loaf', description: 'Freshly baked sourdough bread.', price: 7.50, stock: 8, category: 'Bakery', imageUrl: 'https://placehold.co/400x300.png?text=Bread+Loaf', dataAiHint: 'bread loaf', companyId: MOCK_COMPANY_ID_1, lowStockThreshold: 10 },
+      { id: 'P003', name: 'Gourmet Cheese Selection', description: 'Assortment of fine imported cheeses.', price: 25.00, stock: 15, category: 'Dairy', imageUrl: 'https://placehold.co/400x300.png?text=Cheese+Selection', dataAiHint: 'cheese', companyId: MOCK_COMPANY_ID_2, lowStockThreshold: 10 },
+      { id: 'P004', name: 'Imported Olive Oil', description: 'Extra virgin olive oil from Italy.', price: 18.75, stock: 0, category: 'Pantry', imageUrl: 'https://placehold.co/400x300.png?text=Olive+Oil', dataAiHint: 'olive oil', companyId: MOCK_COMPANY_ID_2, lowStockThreshold: 5 },
     ];
   }
   mockProducts = global.__mockProducts__;
@@ -47,6 +47,7 @@ const productSchema = z.object({
   category: z.string().optional(),
   imageUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
   dataAiHint: z.string().optional(),
+  lowStockThreshold: z.coerce.number().int().min(0, 'Low stock threshold cannot be negative').optional(),
 });
 
 export async function getProducts(companyId: string): Promise<Product[]> {
@@ -54,7 +55,7 @@ export async function getProducts(companyId: string): Promise<Product[]> {
   await new Promise(resolve => setTimeout(resolve, 500));
   console.log(`Fetching products for companyId: ${companyId}`);
   const companyProducts = mockProducts.filter(p => p.companyId === companyId);
-  console.log(`Found ${companyProducts.length} products for companyId ${companyId}:`, companyProducts);
+  console.log(`Found ${companyProducts.length} products for companyId ${companyId}:`, companyProducts.map(p => ({ name: p.name, stock: p.stock, lowStockThreshold: p.lowStockThreshold })));
   return companyProducts;
 }
 
@@ -75,6 +76,7 @@ export async function addProduct(formData: FormData, companyId: string) {
     id: `P${String(Date.now()).slice(-4)}${String(Math.floor(Math.random()*90)+10)}`, // Simple unique ID
     price: Number(newProductData.price),
     stock: Number(newProductData.stock),
+    lowStockThreshold: newProductData.lowStockThreshold !== undefined ? Number(newProductData.lowStockThreshold) : 10, // Default threshold
     imageUrl: newProductData.imageUrl || 'https://placehold.co/400x300.png?text=New+Product',
     dataAiHint: newProductData.dataAiHint || newProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
     companyId: companyId, // Assign companyId
@@ -82,8 +84,8 @@ export async function addProduct(formData: FormData, companyId: string) {
 
   mockProducts.push(newProduct);
   console.log(`Product added for company ${companyId}:`, newProduct);
-  console.log('All products:', mockProducts);
   revalidatePath('/products');
+  revalidatePath('/'); // Revalidate dashboard path as well
   return { success: true, product: newProduct };
 }
 
@@ -114,13 +116,15 @@ export async function updateProduct(formData: FormData, companyId: string) {
     ...updatedProductData,
     price: Number(updatedProductData.price),
     stock: Number(updatedProductData.stock),
+    lowStockThreshold: updatedProductData.lowStockThreshold !== undefined ? Number(updatedProductData.lowStockThreshold) : mockProducts[productIndex].lowStockThreshold,
     imageUrl: updatedProductData.imageUrl || mockProducts[productIndex].imageUrl,
     dataAiHint: updatedProductData.dataAiHint || mockProducts[productIndex].dataAiHint || updatedProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
-    companyId: companyId, // Ensure companyId remains (though it shouldn't change here)
+    companyId: companyId, 
   };
   
   console.log(`Product updated for company ${companyId}:`, mockProducts[productIndex]);
   revalidatePath('/products');
+  revalidatePath('/'); // Revalidate dashboard path as well
   return { success: true, product: mockProducts[productIndex] };
 }
 
@@ -140,5 +144,6 @@ export async function deleteProduct(productId: string, companyId: string) {
   mockProducts.splice(productIndex, 1);
   console.log(`Product ${productId} deleted for company ${companyId}`);
   revalidatePath('/products');
+  revalidatePath('/'); // Revalidate dashboard path as well
   return { success: true };
 }

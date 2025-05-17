@@ -11,6 +11,7 @@ export interface Product {
   salesVelocity?: number; // Units sold per day (example)
   companyId: string; // Added for multi-tenancy
   dataAiHint?: string;
+  lowStockThreshold?: number; // Added for low stock warnings
 }
 
 export interface Transaction {
