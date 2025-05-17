@@ -50,8 +50,24 @@ export async function loginUser(formData: FormData) {
   const existingUser = mockUsers.find(user => user.email === normalizedEmail);
 
   if (existingUser && existingUser.password === password) { // In a real app, compare hashed passwords
+    // Check if critical company info is missing from the stored user data
+    if (!existingUser.companyId || !existingUser.companyName || existingUser.companyName.length < 2 || !existingUser.companyId.startsWith('comp_')) {
+      console.warn(
+        `Login attempt for ${normalizedEmail}: User found in mock store but is missing valid companyId ('${existingUser.companyId}') or companyName ('${existingUser.companyName}'). This might be stale data. Full user object: ${JSON.stringify(existingUser)}`
+      );
+      // Even if data is stale/incomplete, we return it as is. The client-side validation will catch it.
+    }
+
     console.log('Login successful for:', normalizedEmail);
-    return { success: true, user: { id: existingUser.id, email: existingUser.email, companyName: existingUser.companyName, companyId: existingUser.companyId } };
+    const userToReturn = { 
+      id: existingUser.id, 
+      email: existingUser.email, 
+      companyName: existingUser.companyName, 
+      companyId: existingUser.companyId 
+    };
+    // This log shows exactly what is being sent to the client
+    console.log('Existing user data being returned from loginUser action:', JSON.stringify(userToReturn));
+    return { success: true, user: userToReturn };
   } else {
     console.log('Login failed for:', normalizedEmail);
     if (!existingUser) {
@@ -73,7 +89,7 @@ export async function signupUser(formData: FormData) {
 
   const { companyName, email, password } = validation.data;
   const normalizedEmail = email.toLowerCase();
-  const normalizedCompanyName = companyName.toLowerCase().replace(/\s+/g, '_');
+  const normalizedCompanyName = companyName.trim().toLowerCase().replace(/\s+/g, '_');
 
   console.log('Attempting signup for:', normalizedEmail);
   if (mockUsers.some(user => user.email === normalizedEmail)) {
@@ -85,14 +101,15 @@ export async function signupUser(formData: FormData) {
 
   const newUser: User = {
     id: `user_${Date.now()}`, 
-    companyName,
+    companyName: companyName.trim(), // Store the original, trimmed company name
     email: normalizedEmail,
     password, // In a real app, HASH this password before storing
     companyId,
   };
   mockUsers.push(newUser);
-  console.log('Signup successful for:', normalizedEmail, 'New user:', JSON.stringify(newUser));
+  console.log('Signup successful for:', normalizedEmail, 'New user:', JSON.stringify({id: newUser.id, email: newUser.email, companyName: newUser.companyName, companyId: newUser.companyId}));
   console.log('Current mock users:', JSON.stringify(mockUsers.map(u => ({email: u.email, companyName: u.companyName, companyId: u.companyId}))));
   
   return { success: true, user: { id: newUser.id, email: newUser.email, companyName: newUser.companyName, companyId: newUser.companyId } };
 }
+
