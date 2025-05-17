@@ -1,3 +1,4 @@
+
 export interface Product {
   id: string;
   name: string;
@@ -31,4 +32,11 @@ export interface StockLevel {
   currentStock: number;
   lowStockThreshold: number;
   status: 'In Stock' | 'Low Stock' | 'Out of Stock';
+}
+
+export interface User {
+  id: string;
+  email: string;
+  companyName?: string;
+  password?: string; // Only for mock purposes, DO NOT store plain text passwords in real apps
 }
