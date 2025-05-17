@@ -74,20 +74,11 @@ export function StockAdjustmentDialog({
   }, [product, open, form]);
 
   const maxSellQuantity = product?.stock;
-  const currentSchema = stockAdjustmentFormSchema.refine(
-    (data) => {
-      if (adjustmentType === 'sell' && product && data.quantity > product.stock) {
-        return false;
-      }
-      return true;
-    },
-    {
-      message: `Cannot sell more than available stock (${product?.stock || 0}).`,
-      path: ['quantity'], 
-    }
-  );
+  // Client-side validation for max quantity when selling is good for UX,
+  // but the server-side action (`sellProduct`) has the definitive validation.
+  // The `max` attribute on the input also helps.
   
-  form.trigger(); // Re-trigger validation if schema changes due to product stock
+  // form.trigger(); // Re-trigger validation if schema changes due to product stock - this is not how resolver updates are typically handled.
 
   async function onSubmit(data: StockAdjustmentFormValues) {
     if (!companyId || !product || !adjustmentType) {
@@ -171,7 +162,6 @@ export function StockAdjustmentDialog({
                       max={adjustmentType === 'sell' ? maxSellQuantity : undefined}
                       placeholder="Enter quantity" 
                       {...field}
-                      onChange={e => field.onChange(parseInt(e.target.value, 10) || 0)}
                     />
                   </FormControl>
                   <FormMessage />
