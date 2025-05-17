@@ -2,7 +2,8 @@
 'use client';
 
 import Link from 'next/link';
-import { LayoutDashboard, Package, Wand2, Boxes } from 'lucide-react';
+import { useRouter } from 'next/navigation'; // Import useRouter
+import { LayoutDashboard, Package, Wand2, Boxes, LogOut } from 'lucide-react'; // Add LogOut icon
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -24,8 +25,16 @@ const navItems = [
 
 export default function AppSidebar() {
   const { open } = useSidebar();
+  const router = useRouter(); // Initialize useRouter
+
   // In a real app, usePathname hook from next/navigation would be used in a client component for isActive.
   // For now, isActive is determined by direct comparison which might not cover all cases like nested routes.
+
+  const handleLogout = () => {
+    // In a real app, you would call a server action here to clear the session.
+    // For now, we just redirect to the login page.
+    router.push('/login');
+  };
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
@@ -42,7 +51,7 @@ export default function AppSidebar() {
               <SidebarMenuButton
                 asChild
                 // Consider using usePathname() from 'next/navigation' here for accurate active state
-                // isActive={pathname === item.href} 
+                // isActive={pathname === item.href}
                 tooltip={{ children: item.label, className: "group-data-[collapsible=icon]:block hidden" }}
               >
                 <Link href={item.href}>
@@ -55,7 +64,17 @@ export default function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className="p-2 mt-auto">
-        {/* You can add footer items here if needed */}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={handleLogout}
+              tooltip={{ children: "Logout", className: "group-data-[collapsible=icon]:block hidden" }}
+            >
+              <LogOut />
+              <span>Logout</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
