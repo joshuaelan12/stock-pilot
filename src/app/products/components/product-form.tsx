@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { addProduct, updateProduct } from '../actions';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Loader2 } from 'lucide-react';
+import { Loader2, PlusCircle, Save } from 'lucide-react'; // Added PlusCircle and Save icons
 
 const productFormSchema = z.object({
   id: z.string().optional(),
@@ -317,7 +317,13 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                 </Button>
               </DialogClose>
               <Button type="submit" disabled={isSubmitting || !companyId}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {isSubmitting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : product ? (
+                  <Save className="mr-2 h-4 w-4" />
+                ) : (
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                )}
                 {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
               </Button>
             </DialogFooter>
