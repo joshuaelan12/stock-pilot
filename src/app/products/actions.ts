@@ -50,6 +50,12 @@ const productSchema = z.object({
   lowStockThreshold: z.coerce.number().int().min(0, 'Low stock threshold cannot be negative').optional(),
 });
 
+const stockAdjustmentSchema = z.object({
+  productId: z.string().min(1, 'Product ID is required.'),
+  quantity: z.coerce.number().int().positive('Quantity must be a positive integer.'),
+});
+
+
 export async function getProducts(companyId: string): Promise<Product[]> {
   // Simulate API delay
   await new Promise(resolve => setTimeout(resolve, 500));
@@ -85,7 +91,7 @@ export async function addProduct(formData: FormData, companyId: string) {
   mockProducts.push(newProduct);
   console.log(`Product added for company ${companyId}:`, newProduct);
   revalidatePath('/products');
-  revalidatePath('/'); // Revalidate dashboard path as well
+  revalidatePath('/'); 
   return { success: true, product: newProduct };
 }
 
@@ -97,7 +103,7 @@ export async function updateProduct(formData: FormData, companyId: string) {
   const validation = productSchema.safeParse(rawFormData);
 
   if (!validation.success || !validation.data.id) {
-    return { success: false, errors: validation.error?.flatten().fieldErrors || {id: ['Product ID is missing'] }};
+    return { success: false, errors: validation.error?.flatten().fieldErrors || {id: ['Product ID is missing']} };
   }
 
   const updatedProductData = validation.data;
@@ -124,7 +130,7 @@ export async function updateProduct(formData: FormData, companyId: string) {
   
   console.log(`Product updated for company ${companyId}:`, mockProducts[productIndex]);
   revalidatePath('/products');
-  revalidatePath('/'); // Revalidate dashboard path as well
+  revalidatePath('/'); 
   return { success: true, product: mockProducts[productIndex] };
 }
 
@@ -144,6 +150,71 @@ export async function deleteProduct(productId: string, companyId: string) {
   mockProducts.splice(productIndex, 1);
   console.log(`Product ${productId} deleted for company ${companyId}`);
   revalidatePath('/products');
-  revalidatePath('/'); // Revalidate dashboard path as well
+  revalidatePath('/'); 
   return { success: true };
 }
+
+export async function sellProduct(formData: FormData, companyId: string) {
+  if (!companyId) {
+    return { success: false, errors: { form: ['Company ID is missing.'] } };
+  }
+  const rawFormData = Object.fromEntries(formData.entries());
+  const validation = stockAdjustmentSchema.safeParse(rawFormData);
+
+  if (!validation.success) {
+    return { success: false, errors: validation.error.flatten().fieldErrors };
+  }
+
+  const { productId, quantity } = validation.data;
+  const productIndex = mockProducts.findIndex(p => p.id === productId);
+
+  if (productIndex === -1) {
+    return { success: false, errors: { form: ['Product not found.'] } };
+  }
+  if (mockProducts[productIndex].companyId !== companyId) {
+    return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
+  }
+  if (mockProducts[productIndex].stock < quantity) {
+    return { success: false, errors: { quantity: ['Cannot sell more than available stock.'] } };
+  }
+
+  mockProducts[productIndex].stock -= quantity;
+  console.log(`Sold ${quantity} of ${mockProducts[productIndex].name} for company ${companyId}. New stock: ${mockProducts[productIndex].stock}`);
+  
+  // TODO: Add logic to record this sale for dashboard revenue/items sold metrics if needed in the future
+  
+  revalidatePath('/products');
+  revalidatePath('/');
+  return { success: true, product: mockProducts[productIndex] };
+}
+
+export async function restockProduct(formData: FormData, companyId: string) {
+  if (!companyId) {
+    return { success: false, errors: { form: ['Company ID is missing.'] } };
+  }
+  const rawFormData = Object.fromEntries(formData.entries());
+  const validation = stockAdjustmentSchema.safeParse(rawFormData);
+
+  if (!validation.success) {
+    return { success: false, errors: validation.error.flatten().fieldErrors };
+  }
+
+  const { productId, quantity } = validation.data;
+  const productIndex = mockProducts.findIndex(p => p.id === productId);
+
+  if (productIndex === -1) {
+    return { success: false, errors: { form: ['Product not found.'] } };
+  }
+  if (mockProducts[productIndex].companyId !== companyId) {
+    return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
+  }
+
+  mockProducts[productIndex].stock += quantity;
+  console.log(`Restocked ${quantity} of ${mockProducts[productIndex].name} for company ${companyId}. New stock: ${mockProducts[productIndex].stock}`);
+  
+  revalidatePath('/products');
+  revalidatePath('/');
+  return { success: true, product: mockProducts[productIndex] };
+}
+
+    
