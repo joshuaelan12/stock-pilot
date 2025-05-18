@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { addProduct, updateProduct } from '../actions';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Loader2, PlusCircle, Save } from 'lucide-react'; // Added PlusCircle and Save icons
+import { Loader2, PlusCircle, Save } from 'lucide-react';
 
 const productFormSchema = z.object({
   id: z.string().optional(),
@@ -173,7 +173,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[525px] bg-card">
+      <DialogContent className="bg-card p-4 sm:p-6 sm:max-w-[525px]">
         <DialogHeader>
           <DialogTitle>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
           <DialogDescription>
@@ -182,7 +182,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="name"
@@ -223,7 +223,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <FormField
                 control={form.control}
                 name="price"
