@@ -1,3 +1,4 @@
+
 'use client';
 
 import PageTitle from '@/components/page-title';
@@ -6,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import type { Product, Transaction } from '@/types';
 import { useEffect, useState } from 'react';
-import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History } from 'lucide-react';
+import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History, Loader2 } from 'lucide-react'; // Loader2 is imported from lucide-react
 import { useRouter } from 'next/navigation';
 import { getProducts } from '@/app/products/actions';
 import { mockDailySales, mockTransactions } from '@/lib/data-store'; 
@@ -261,25 +262,5 @@ export default function DashboardPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-// Basic Loader component (can be moved to ui components if used elsewhere)
-function Loader2({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
   );
 }
