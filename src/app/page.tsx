@@ -5,13 +5,11 @@ import PageTitle from '@/components/page-title';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import type { Product, Transaction } from '@/types';
-import { useEffect, useState } from 'react';
-import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History, Loader2 } from 'lucide-react'; // Loader2 is imported from lucide-react
+import type { Product, Transaction, DailySale } from '@/types';
+import { useEffect, useState, useMemo } from 'react';
+import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getProducts } from '@/app/products/actions';
-import { mockDailySales, mockTransactions } from '@/lib/data-store'; 
-import type { DailySale } from '@/types';
+import { getProducts, getTransactions, getDailySales } from '@/app/products/actions'; // Import new actions
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -25,28 +23,34 @@ export default function DashboardPage() {
   const [isLoadingData, setIsLoadingData] = useState(true);
   
   const [companyProducts, setCompanyProducts] = useState<Product[]>([]);
-  // Product-derived stats will be calculated from companyProducts
-  let totalProducts = 0;
-  let lowStockItems = 0;
-  let outOfStockItems = 0;
+  const [companyTransactions, setCompanyTransactions] = useState<Transaction[]>([]);
+  const [companyDailySales, setCompanyDailySales] = useState<DailySale[]>([]);
+  
+  // Derived states will be calculated using useMemo or directly in render logic
+  const totalProducts = useMemo(() => companyProducts.length, [companyProducts]);
+  
+  const lowStockItems = useMemo(() => 
+    companyProducts.filter(product => product.stock > 0 && product.stock <= (product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)).length,
+    [companyProducts]
+  );
+  
+  const outOfStockItems = useMemo(() => 
+    companyProducts.filter(product => product.stock === 0).length,
+    [companyProducts]
+  );
 
-  // Sales and Transaction data will be filtered directly in render
-  let currentCompanySalesData: DailySale[] = [];
-  let currentTotalRevenue = 0;
-  let currentCompanyTransactions: Transaction[] = [];
-
+  const totalRevenue = useMemo(() => 
+    companyDailySales.reduce((sum, sale) => sum + sale.totalRevenue, 0),
+    [companyDailySales]
+  );
 
   useEffect(() => {
     const storedCompanyId = localStorage.getItem('currentCompanyId');
     const storedCompanyName = localStorage.getItem('currentCompanyName');
 
-    console.log('DashboardPage auth useEffect: storedCompanyId =', storedCompanyId);
-    console.log('DashboardPage auth useEffect: storedCompanyName =', storedCompanyName);
-
     if (storedCompanyId && storedCompanyId.startsWith('comp_') && storedCompanyName && storedCompanyName.length >= 2) {
       setCurrentCompanyId(storedCompanyId);
       setCurrentCompanyName(storedCompanyName);
-      console.log('DashboardPage: Successfully set companyId and companyName from localStorage.');
     } else {
       let reason = "Auth details not found or invalid.";
       if (!storedCompanyId || !storedCompanyId.startsWith('comp_')) {
@@ -65,11 +69,19 @@ export default function DashboardPage() {
       setIsLoadingData(true);
       const fetchData = async () => {
         try {
-          const products: Product[] = await getProducts(currentCompanyId);
-          setCompanyProducts(products);
+          const [productsData, transactionsData, dailySalesData] = await Promise.all([
+            getProducts(currentCompanyId),
+            getTransactions(currentCompanyId),
+            getDailySales(currentCompanyId),
+          ]);
+          setCompanyProducts(productsData);
+          setCompanyTransactions(transactionsData);
+          setCompanyDailySales(dailySalesData);
         } catch (error) {
-          console.error("DashboardPage: Error fetching product data", error);
+          console.error("DashboardPage: Error fetching data", error);
           setCompanyProducts([]);
+          setCompanyTransactions([]);
+          setCompanyDailySales([]);
         } finally {
           setIsLoadingData(false);
         }
@@ -77,29 +89,6 @@ export default function DashboardPage() {
       fetchData();
     }
   }, [currentCompanyId]); 
-
-  if (!isLoadingAuth && currentCompanyId) {
-    // Calculate product stats from companyProducts
-    totalProducts = companyProducts.length;
-    lowStockItems = 0;
-    outOfStockItems = 0;
-    companyProducts.forEach(product => {
-      if (product.stock === 0) {
-        outOfStockItems++;
-      } else if (product.stock <= (product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)) {
-        lowStockItems++;
-      }
-    });
-
-    // Filter sales data
-    currentCompanySalesData = mockDailySales.filter(sale => sale.companyId === currentCompanyId);
-    currentTotalRevenue = currentCompanySalesData.reduce((sum, sale) => sum + sale.totalRevenue, 0);
-
-    // Filter and sort transaction data
-    currentCompanyTransactions = mockTransactions
-      .filter(transaction => transaction.companyId === currentCompanyId)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  }
 
 
   if (isLoadingAuth || isLoadingData) {
@@ -134,7 +123,7 @@ export default function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${currentTotalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Total for your company</p>
           </CardContent>
         </Card>
@@ -177,7 +166,7 @@ export default function DashboardPage() {
             <CardDescription>Recent stock movements for your company.</CardDescription>
           </CardHeader>
           <CardContent>
-            {currentCompanyTransactions.length > 0 ? (
+            {companyTransactions.length > 0 ? (
               <ScrollArea className="h-[300px]">
                 <Table>
                   <TableHeader>
@@ -191,7 +180,7 @@ export default function DashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {currentCompanyTransactions.map((tx) => (
+                    {companyTransactions.map((tx) => (
                       <TableRow key={tx.id}>
                         <TableCell>
                           {tx.type === 'sale' ? <ShoppingCart className="h-5 w-5 text-red-500" /> : <PackagePlus className="h-5 w-5 text-green-500" />}
@@ -230,7 +219,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={currentCompanySalesData}>
+                <BarChart data={companyDailySales}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
                   <YAxis />
@@ -248,7 +237,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={currentCompanySalesData}>
+                <LineChart data={companyDailySales}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" tickFormatter={(value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} />
                   <YAxis />

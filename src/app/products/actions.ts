@@ -1,7 +1,7 @@
 
 'use server';
 
-import type { Product, Transaction } from '@/types';
+import type { Product, Transaction, DailySale } from '@/types';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { mockDailySales, mockTransactions } from '@/lib/data-store'; // Import shared sales and transactions data
@@ -264,4 +264,20 @@ export async function restockProduct(formData: FormData, companyId: string) {
   revalidatePath('/products');
   revalidatePath('/');
   return { success: true, product: product };
+}
+
+export async function getTransactions(companyId: string): Promise<Transaction[]> {
+  // Simulate API delay
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const companyTransactions = mockTransactions
+    .filter(transaction => transaction.companyId === companyId)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  return companyTransactions;
+}
+
+export async function getDailySales(companyId: string): Promise<DailySale[]> {
+  // Simulate API delay
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const companySales = mockDailySales.filter(sale => sale.companyId === companyId);
+  return companySales;
 }
