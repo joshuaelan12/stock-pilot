@@ -2,8 +2,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation'; // Import useRouter
-import { LayoutDashboard, Package, Wand2, Boxes, LogOut } from 'lucide-react'; // Add LogOut icon
+import { useRouter } from 'next/navigation'; 
+import { LayoutDashboard, Boxes, Wand2, LogOut } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -16,6 +16,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import Logo from '@/components/logo';
+import { ThemeToggle } from '@/components/theme-toggle'; // Import ThemeToggle
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,14 +26,11 @@ const navItems = [
 
 export default function AppSidebar() {
   const { open } = useSidebar();
-  const router = useRouter(); // Initialize useRouter
-
-  // In a real app, usePathname hook from next/navigation would be used in a client component for isActive.
-  // For now, isActive is determined by direct comparison which might not cover all cases like nested routes.
+  const router = useRouter(); 
 
   const handleLogout = () => {
-    // In a real app, you would call a server action here to clear the session.
-    // For now, we just redirect to the login page.
+    localStorage.removeItem('currentCompanyId');
+    localStorage.removeItem('currentCompanyName');
     router.push('/login');
   };
 
@@ -50,8 +48,6 @@ export default function AppSidebar() {
             <SidebarMenuItem key={item.label}>
               <SidebarMenuButton
                 asChild
-                // Consider using usePathname() from 'next/navigation' here for accurate active state
-                // isActive={pathname === item.href}
                 tooltip={{ children: item.label, className: "group-data-[collapsible=icon]:block hidden" }}
               >
                 <Link href={item.href}>
@@ -63,8 +59,11 @@ export default function AppSidebar() {
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className="p-2 mt-auto">
+      <SidebarFooter className="p-2 mt-auto space-y-1">
         <SidebarMenu>
+          <SidebarMenuItem>
+            <ThemeToggle />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={handleLogout}

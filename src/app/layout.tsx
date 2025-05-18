@@ -1,7 +1,6 @@
 
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
-// Removed Link, SidebarProvider, SidebarTrigger, SidebarInset, AppSidebar, Logo imports as they move to AppShell
 import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
@@ -28,9 +27,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
       <body className={cn(geistSans.variable, geistMono.variable, 'antialiased')}>
-        <AppShell>{children}</AppShell> {/* Use AppShell to wrap children */}
+        <AppShell>{children}</AppShell>
         <Toaster />
       </body>
     </html>
