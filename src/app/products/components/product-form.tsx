@@ -41,7 +41,6 @@ const productFormSchema = z.object({
   stock: z.coerce.number().int().min(0, { message: 'Stock must be a non-negative integer.' }),
   category: z.string().optional(),
   imageUrl: z.string().url({ message: 'Please enter a valid image URL.' }).optional().or(z.literal('')),
-  dataAiHint: z.string().optional(),
   lowStockThreshold: z.coerce.number().int().min(0, { message: 'Low stock threshold must be a non-negative integer.' }).optional(),
 });
 
@@ -72,7 +71,6 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
       stock: 0,
       category: '',
       imageUrl: '',
-      dataAiHint: '',
       lowStockThreshold: 10, // Default value for new products
     },
   });
@@ -95,7 +93,6 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
           stock: 0,
           category: '',
           imageUrl: '',
-          dataAiHint: '',
           lowStockThreshold: 10, // Default for new product form
         });
         setPreviewImageUrl('');
@@ -283,19 +280,6 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                 </FormItem>
               )}
             />
-             <FormField
-              control={form.control}
-              name="dataAiHint"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Image AI Hint (1-2 words)</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. coffee beans" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             {previewImageUrl && (
               <div className="mt-2">
                 <Image 
@@ -304,7 +288,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                   width={100} 
                   height={100} 
                   className="rounded-md object-cover"
-                  data-ai-hint={form.getValues('dataAiHint') || "product image"}
+                  data-ai-hint={"product image"} // Simplified hint
                   onError={() => {
                     if (!previewImageUrl.includes('placehold.co')) {
                          setPreviewImageUrl('https://placehold.co/100x100.png?text=Invalid+URL');
