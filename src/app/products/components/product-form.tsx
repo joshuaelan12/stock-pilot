@@ -55,6 +55,8 @@ interface ProductFormProps {
   companyId: string | null; 
 }
 
+const PRODUCT_FORM_ID = "product-form";
+
 export function ProductForm({ product, open, onOpenChange, onFormSubmit, companyId }: ProductFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -181,7 +183,8 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          {/* The form now has an id and padding-bottom */}
+          <form id={PRODUCT_FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -310,25 +313,28 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                 />
               </div>
             )}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button type="submit" disabled={isSubmitting || !companyId}>
-                {isSubmitting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : product ? (
-                  <Save className="mr-2 h-4 w-4" />
-                ) : (
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                )}
-                {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
-              </Button>
-            </DialogFooter>
+            {/* DialogFooter is moved outside the form element below */}
           </form>
         </Form>
+        {/* DialogFooter is now a direct child of DialogContent, after Form */}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+          </DialogClose>
+          {/* Submit button is linked to the form using its ID */}
+          <Button form={PRODUCT_FORM_ID} type="submit" disabled={isSubmitting || !companyId}>
+            {isSubmitting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : product ? (
+              <Save className="mr-2 h-4 w-4" />
+            ) : (
+              <PlusCircle className="mr-2 h-4 w-4" />
+            )}
+            {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
