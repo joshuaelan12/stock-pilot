@@ -2,9 +2,9 @@
 'use client';
 
 import type { Product } from '@/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
-import { PlusCircle, Edit3, Trash2, MoreHorizontal, PackageSearch, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, MoreHorizontal, PackageSearch, ArrowDownCircle, ArrowUpCircle, Search } from 'lucide-react';
 import PageTitle from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,11 +34,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { ProductForm } from './components/product-form';
-import { StockAdjustmentDialog } from './components/stock-adjustment-dialog'; // Import the new dialog
+import { StockAdjustmentDialog } from './components/stock-adjustment-dialog';
 import { getProducts, deleteProduct } from './actions'; 
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 const MOCK_CURRENT_COMPANY_ID = 'comp_alpha_corp_123'; 
 
@@ -49,10 +50,10 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   
   const [currentCompanyId, setCurrentCompanyId] = useState<string | null>(null);
 
-  // State for StockAdjustmentDialog
   const [isStockAdjustmentDialogOpen, setIsStockAdjustmentDialogOpen] = useState(false);
   const [productToAdjust, setProductToAdjust] = useState<Product | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<'sell' | 'restock' | null>(null);
@@ -140,6 +141,16 @@ export default function ProductsPage() {
     }
   };
 
+  const filteredProducts = useMemo(() => {
+    if (!searchQuery) {
+      return products;
+    }
+    return products.filter(product =>
+      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (product.category && product.category.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+  }, [products, searchQuery]);
+
 
   if (!currentCompanyId && !isLoading) {
     return (
@@ -163,6 +174,9 @@ export default function ProductsPage() {
           <Button disabled>
             <PlusCircle className="mr-2 h-4 w-4" /> Add New Product
           </Button>
+        </div>
+        <div className="relative w-full mb-4">
+          <Skeleton className="h-10 w-full" />
         </div>
         <div className="rounded-md border">
           <Table>
@@ -196,25 +210,39 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <PageTitle>Manage Products</PageTitle>
-        <Button onClick={handleAddProduct} disabled={!currentCompanyId}>
+        <Button onClick={handleAddProduct} disabled={!currentCompanyId} className="w-full sm:w-auto">
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Product
         </Button>
       </div>
 
-      {products.length === 0 && currentCompanyId ? (
+      <div className="relative w-full">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search products by name or category..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10 w-full"
+          disabled={!currentCompanyId}
+        />
+      </div>
+
+      {filteredProducts.length === 0 && currentCompanyId ? (
           <Card>
             <CardHeader>
-              <CardTitle>No Products Yet</CardTitle>
+              <CardTitle>{searchQuery ? 'No Matching Products' : 'No Products Yet'}</CardTitle>
               <CardDescription>
-                Your company (ID: {currentCompanyId}) doesn't have any products listed. Get started by adding one!
+                {searchQuery 
+                  ? `Your search for "${searchQuery}" did not match any products.`
+                  : `Your company (ID: ${currentCompanyId}) doesn't have any products listed. Get started by adding one!`}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col items-center text-center">
                 <PackageSearch className="h-24 w-24 text-muted-foreground mb-6" />
                 <p className="text-lg text-muted-foreground mb-4">
-                    Click the "Add New Product" button to add your first item.
+                    {searchQuery ? 'Try adjusting your search terms.' : 'Click the "Add New Product" button to add your first item.'}
                 </p>
             </CardContent>
         </Card>
@@ -232,7 +260,7 @@ export default function ProductsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {products.map((product) => (
+              {filteredProducts.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell className="hidden sm:table-cell">
                       <Image
@@ -334,3 +362,4 @@ export default function ProductsPage() {
     </div>
   );
 }
+
