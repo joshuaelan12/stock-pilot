@@ -41,7 +41,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
-const MOCK_CURRENT_COMPANY_ID = 'comp_alpha_corp_123'; 
+// const MOCK_CURRENT_COMPANY_ID = 'comp_alpha_corp_123'; // No longer used as a fallback here
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -65,15 +65,18 @@ export default function ProductsPage() {
     if (companyIdFromLocalStorage && companyIdFromLocalStorage.startsWith('comp_')) {
       setCurrentCompanyId(companyIdFromLocalStorage);
     } else {
-       console.warn(`No valid companyId found in localStorage. Using MOCK_CURRENT_COMPANY_ID: ${MOCK_CURRENT_COMPANY_ID}. Ensure 'currentCompanyId' is set in localStorage after login for correct company data.`);
-       setCurrentCompanyId(MOCK_CURRENT_COMPANY_ID); 
+       console.warn(`No valid companyId found in localStorage. Products page will show 'No Company Selected' state or prompt for login.`);
+       // currentCompanyId remains null (its initial state), allowing the UI to handle it.
+       // This ensures the page doesn't incorrectly default to a mock company.
     }
   }, []);
 
 
   const fetchProducts = async () => {
     if (!currentCompanyId) {
-      toast({ title: 'Company ID Missing', description: 'Cannot fetch products without a company ID.', variant: 'destructive' });
+      // This condition will be met if localStorage didn't provide a valid ID,
+      // or if currentCompanyId is explicitly set to null.
+      // The UI further down handles displaying a "No Company Selected" message.
       setIsLoading(false); 
       setProducts([]); 
       return;
@@ -91,10 +94,10 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    if (currentCompanyId) { 
-      fetchProducts();
-    }
-  }, [currentCompanyId]); 
+    // This effect runs when currentCompanyId changes (e.g., after being set from localStorage)
+    // or on initial mount if currentCompanyId was already set (less likely with current setup).
+    fetchProducts(); 
+  }, [currentCompanyId]); // fetchProducts is stable, so only currentCompanyId is needed here.
 
   const handleAddProduct = () => {
     setSelectedProduct(null);
@@ -136,9 +139,8 @@ export default function ProductsPage() {
   };
 
   const handleProductOrStockFormSubmit = async () => {
-    if (currentCompanyId) {
-      await fetchProducts(); 
-    }
+    // fetchProducts will use the currentCompanyId state
+    await fetchProducts(); 
   };
 
   const filteredProducts = useMemo(() => {
@@ -159,7 +161,7 @@ export default function ProductsPage() {
           <h2 className="text-2xl font-semibold mb-2">No Company Selected</h2>
           <p className="text-muted-foreground text-center">
             Please log in to manage your company's products. <br/>
-            (For testing, ensure `currentCompanyId` is set in localStorage after login.)
+            (Ensure `currentCompanyId` is set in localStorage after login for correct company data.)
           </p>
       </div>
     )
@@ -362,4 +364,3 @@ export default function ProductsPage() {
     </div>
   );
 }
-
