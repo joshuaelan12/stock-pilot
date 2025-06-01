@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { loginUser } from '@/app/auth/actions';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import Logo from '@/components/logo';
 
@@ -41,6 +41,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attemptedLogin, setAttemptedLogin] = useState(false);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -52,6 +53,7 @@ export default function LoginPage() {
 
   async function onSubmit(data: LoginFormValues) {
     setIsSubmitting(true);
+    setAttemptedLogin(false); // Reset on new submit
     const formData = new FormData();
     formData.append('email', data.email);
     formData.append('password', data.password);
@@ -59,28 +61,33 @@ export default function LoginPage() {
     const result = await loginUser(formData); 
     
     if (result.success && result.user) {
-      const companyId = result.user.companyId;
-      const companyName = result.user.companyName;
+      // Firebase login was successful. Now, try to get company details from localStorage.
+      // These should have been set by the SignupPage or a previous login.
+      const companyId = localStorage.getItem('currentCompanyId');
+      const companyName = localStorage.getItem('currentCompanyName');
 
-      // Stricter check for companyId and companyName before proceeding
       if (companyId && companyId.startsWith('comp_') && companyName && companyName.length >= 2) {
         toast({
           title: 'Login Successful',
           description: `Welcome back, ${companyName}! Redirecting to dashboard...`,
         });
-        localStorage.setItem('currentCompanyId', companyId);
-        localStorage.setItem('currentCompanyName', companyName);
-        console.log('LoginPage: Stored to localStorage:', { companyId, companyName });
+        // localStorage items are already set, or re-set if needed (though loginUser doesn't return them)
+        console.log('LoginPage: Using company details from localStorage:', { companyId, companyName });
         router.push('/'); 
       } else {
-        // This case indicates an issue with the user data returned from the server action
-        console.error('LoginPage: Invalid company data from loginUser action:', result.user);
+        // Firebase login successful, but no valid company details in localStorage.
+        // This might happen if user cleared localStorage or signup flow was interrupted.
+        console.warn('LoginPage: Firebase login successful, but company details not found or invalid in localStorage.');
         toast({
-          title: 'Login Error',
-          description: 'Failed to retrieve valid company information. Please try again or contact support.',
-          variant: 'destructive',
+          title: 'Login Successful, Action Required',
+          description: 'Logged in, but company details are missing. If this is your first login after signup, this is normal. If you have existing data, please contact support or try signing up again to re-associate company details.',
+          variant: 'default', // Not necessarily destructive, but informative
+          duration: 10000, // Longer duration for this important message
         });
-        setIsSubmitting(false); // Ensure submit button is re-enabled
+        setAttemptedLogin(true); // Indicate login was attempted, to show specific message below form if needed.
+        // Don't redirect to dashboard, user needs to resolve company info.
+        // Potentially, redirect to a "complete profile" or "select company" page if one existed.
+        // For now, they stay on login page with a message.
       }
     } else {
       const errorMessage = typeof result.error === 'string' 
@@ -91,8 +98,8 @@ export default function LoginPage() {
         description: errorMessage,
         variant: 'destructive',
       });
-      setIsSubmitting(false);
     }
+    setIsSubmitting(false);
   }
 
   return (
@@ -141,6 +148,12 @@ export default function LoginPage() {
             </Button>
           </form>
         </Form>
+        {attemptedLogin && !localStorage.getItem('currentCompanyId') && (
+          <p className="mt-4 text-sm text-center text-yellow-600 dark:text-yellow-400">
+            Login successful, but company information is not set up for this account in this browser.
+            Please ensure you have completed the signup process fully.
+          </p>
+        )}
       </CardContent>
       <CardFooter className="flex flex-col space-y-2">
         <p className="text-sm text-muted-foreground">

@@ -2,25 +2,14 @@
 'use server';
 
 import { z } from 'zod';
-import type { User } from '@/types';
+import { auth } from '@/lib/firebase';
+import { 
+  createUserWithEmailAndPassword, 
+  signInWithEmailAndPassword 
+} from 'firebase/auth';
+import type { User } from '@/types'; // User type will be simpler now
 
-// --- Start of HMR-Resilient Mock User Store ---
-declare global {
-  // eslint-disable-next-line no-var
-  var __mockUsers__: User[] | undefined;
-}
-
-let mockUsers: User[];
-
-if (process.env.NODE_ENV === 'production') {
-  mockUsers = [];
-} else {
-  if (!global.__mockUsers__) {
-    global.__mockUsers__ = [];
-  }
-  mockUsers = global.__mockUsers__;
-}
-// --- End of HMR-Resilient Mock User Store ---
+// --- Mock User Store is REMOVED ---
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -42,40 +31,38 @@ export async function loginUser(formData: FormData) {
   }
 
   const { email, password } = validation.data;
-  const normalizedEmail = email.toLowerCase();
 
-  console.log('Attempting login for:', normalizedEmail);
-  console.log('Mock users at time of login attempt:', JSON.stringify(mockUsers.map(u => ({email: u.email, companyName: u.companyName, companyId: u.companyId}))));
-  
-  const existingUser = mockUsers.find(user => user.email === normalizedEmail);
-
-  if (existingUser && existingUser.password === password) { // In a real app, compare hashed passwords
-    // Check if critical company info is missing from the stored user data
-    if (!existingUser.companyId || !existingUser.companyName || existingUser.companyName.length < 2 || !existingUser.companyId.startsWith('comp_')) {
-      console.warn(
-        `Login attempt for ${normalizedEmail}: User found in mock store but is missing valid companyId ('${existingUser.companyId}') or companyName ('${existingUser.companyName}'). This might be stale data. Full user object: ${JSON.stringify(existingUser)}`
-      );
-      // Even if data is stale/incomplete, we return it as is. The client-side validation will catch it.
-    }
-
-    console.log('Login successful for:', normalizedEmail);
-    const userToReturn = { 
-      id: existingUser.id, 
-      email: existingUser.email, 
-      companyName: existingUser.companyName, 
-      companyId: existingUser.companyId 
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const firebaseUser = userCredential.user;
+    console.log('Firebase login successful for:', firebaseUser.email);
+    // Note: companyName and companyId are NOT returned by Firebase Auth.
+    // The client (LoginPage) will be responsible for trying to get these from localStorage.
+    return { 
+      success: true, 
+      user: { 
+        uid: firebaseUser.uid, 
+        email: firebaseUser.email 
+      } 
     };
-    // This log shows exactly what is being sent to the client
-    console.log('Existing user data being returned from loginUser action:', JSON.stringify(userToReturn));
-    return { success: true, user: userToReturn };
-  } else {
-    console.log('Login failed for:', normalizedEmail);
-    if (!existingUser) {
-      console.log('Reason: User not found.');
-    } else {
-      console.log('Reason: Password mismatch.');
+  } catch (error: any) {
+    console.error('Firebase login error:', error);
+    let errorMessage = 'Login failed. Please check your credentials.';
+    if (error.code) {
+      switch (error.code) {
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          errorMessage = 'Invalid email or password.';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+          break;
+        default:
+          errorMessage = 'An unexpected error occurred during login.';
+      }
     }
-    return { success: false, error: 'Invalid email or password.' };
+    return { success: false, error: errorMessage };
   }
 }
 
@@ -91,25 +78,44 @@ export async function signupUser(formData: FormData) {
   const normalizedEmail = email.toLowerCase();
   const normalizedCompanyName = companyName.trim().toLowerCase().replace(/\s+/g, '_');
 
-  console.log('Attempting signup for:', normalizedEmail);
-  if (mockUsers.some(user => user.email === normalizedEmail)) {
-    console.log('Signup failed: User already exists with email:', normalizedEmail);
-    return { success: false, error: 'An account with this email already exists.' };
+  try {
+    const userCredential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+    const firebaseUser = userCredential.user;
+    
+    // IMPORTANT: companyId and companyName are NOT stored in Firebase Auth.
+    // They are generated here and returned to the client (SignupPage)
+    // so it can store them in localStorage. This is a temporary bridge.
+    // In a real app, this info would be saved to a database (e.g., Firestore)
+    // associated with firebaseUser.uid.
+    const companyId = `comp_${normalizedCompanyName}_${Date.now()}`;
+    const userToReturn: User & { companyName: string; companyId: string } = { // Explicitly type what's returned
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      companyName: companyName.trim(), 
+      companyId: companyId,
+    };
+
+    console.log('Firebase signup successful for:', firebaseUser.email, 'Generated company details:', {companyName: userToReturn.companyName, companyId: userToReturn.companyId});
+    return { success: true, user: userToReturn };
+
+  } catch (error: any) {
+    console.error('Firebase signup error:', error);
+    let errorMessage = 'Could not create account. Please try again.';
+    if (error.code) {
+      switch (error.code) {
+        case 'auth/email-already-in-use':
+          errorMessage = 'An account with this email already exists.';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Please enter a valid email address.';
+          break;
+        case 'auth/weak-password':
+          errorMessage = 'Password is too weak. It must be at least 6 characters.';
+          break;
+        default:
+          errorMessage = 'An unexpected error occurred during signup.';
+      }
+    }
+    return { success: false, error: errorMessage };
   }
-
-  const companyId = `comp_${normalizedCompanyName}_${Date.now()}`;
-
-  const newUser: User = {
-    id: `user_${Date.now()}`, 
-    companyName: companyName.trim(), // Store the original, trimmed company name
-    email: normalizedEmail,
-    password, // In a real app, HASH this password before storing
-    companyId,
-  };
-  mockUsers.push(newUser);
-  console.log('Signup successful for:', normalizedEmail, 'New user:', JSON.stringify({id: newUser.id, email: newUser.email, companyName: newUser.companyName, companyId: newUser.companyId}));
-  console.log('Current mock users:', JSON.stringify(mockUsers.map(u => ({email: u.email, companyName: u.companyName, companyId: u.companyId}))));
-  
-  return { success: true, user: { id: newUser.id, email: newUser.email, companyName: newUser.companyName, companyId: newUser.companyId } };
 }
-

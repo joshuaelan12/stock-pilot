@@ -42,9 +42,8 @@ export interface StockLevel {
 }
 
 export interface User {
-  id: string;
-  email: string;
-  companyName: string; // Ensure companyName is not optional
-  password?: string; // Only for mock purposes, DO NOT store plain text passwords in real apps
-  companyId: string; // Added for multi-tenancy
+  uid: string; // Firebase User ID
+  email: string | null; // Firebase email can be null
+  companyName?: string; // Will be sourced from localStorage for now
+  companyId?: string; // Will be sourced from localStorage for now
 }

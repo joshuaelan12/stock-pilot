@@ -16,7 +16,11 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import Logo from '@/components/logo';
-import { ThemeToggle } from '@/components/theme-toggle'; // Import ThemeToggle
+import { ThemeToggle } from '@/components/theme-toggle';
+import { auth } from '@/lib/firebase'; // Import Firebase auth instance
+import { signOut } from 'firebase/auth'; // Import signOut function
+import { useToast } from '@/hooks/use-toast';
+
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,11 +31,19 @@ const navItems = [
 export default function AppSidebar() {
   const { open } = useSidebar();
   const router = useRouter(); 
+  const { toast } = useToast();
 
-  const handleLogout = () => {
-    localStorage.removeItem('currentCompanyId');
-    localStorage.removeItem('currentCompanyName');
-    router.push('/login');
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      localStorage.removeItem('currentCompanyId');
+      localStorage.removeItem('currentCompanyName');
+      toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
+      router.push('/login');
+    } catch (error) {
+      console.error('Error signing out: ', error);
+      toast({ title: 'Logout Failed', description: 'Could not log you out. Please try again.', variant: 'destructive' });
+    }
   };
 
   return (
