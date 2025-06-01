@@ -79,15 +79,13 @@ export default function LoginPage() {
         // This might happen if user cleared localStorage or signup flow was interrupted.
         console.warn('LoginPage: Firebase login successful, but company details not found or invalid in localStorage.');
         toast({
-          title: 'Login Successful, Action Required',
-          description: 'Logged in, but company details are missing. If this is your first login after signup, this is normal. If you have existing data, please contact support or try signing up again to re-associate company details.',
-          variant: 'default', // Not necessarily destructive, but informative
-          duration: 10000, // Longer duration for this important message
+          title: 'Login Successful, Company Details Needed',
+          description: "We couldn't find your company information in this browser. This can happen if browser data was cleared or this is a new device. Please ensure you have completed the signup process on this device.",
+          variant: 'default', 
+          duration: 10000, 
         });
         setAttemptedLogin(true); // Indicate login was attempted, to show specific message below form if needed.
         // Don't redirect to dashboard, user needs to resolve company info.
-        // Potentially, redirect to a "complete profile" or "select company" page if one existed.
-        // For now, they stay on login page with a message.
       }
     } else {
       const errorMessage = typeof result.error === 'string' 
@@ -166,3 +164,4 @@ export default function LoginPage() {
     </Card>
   );
 }
+
