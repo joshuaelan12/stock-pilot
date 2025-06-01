@@ -71,7 +71,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
       stock: 0,
       category: '',
       imageUrl: '',
-      lowStockThreshold: 10, // Default value for new products
+      lowStockThreshold: 10, 
     },
   });
   
@@ -93,7 +93,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
           stock: 0,
           category: '',
           imageUrl: '',
-          lowStockThreshold: 10, // Default for new product form
+          lowStockThreshold: 10, 
         });
         setPreviewImageUrl('');
       }
@@ -124,7 +124,6 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
-        // Ensure lowStockThreshold is sent even if it's 0
         if (key === 'lowStockThreshold' && value === 0) {
           formData.append(key, '0');
         } else {
@@ -173,7 +172,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card sm:max-w-[525px] p-0 flex flex-col max-h-[85vh]">
-        <DialogHeader className="p-4 sm:p-6 border-b sticky top-0 bg-card z-10">
+        <DialogHeader className="p-4 sm:p-6 border-b flex-shrink-0">
           <DialogTitle>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
           <DialogDescription>
             {product ? 'Update the details of this product.' : 'Fill in the form to add a new product to your inventory.'}
@@ -302,7 +301,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
           </Form>
         </div>
         
-        <DialogFooter className="p-4 sm:p-6 border-t sticky bottom-0 bg-card z-10">
+        <DialogFooter className="p-4 sm:p-6 border-t flex-shrink-0">
           <DialogClose asChild>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
