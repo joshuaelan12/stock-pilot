@@ -14,12 +14,14 @@ import {
   deleteDoc, 
   query, 
   where,
+  orderBy, // Added for ordering transactions
+  Timestamp, // Added for Firestore Timestamps
   getDoc
 } from 'firebase/firestore';
-import { mockDailySales, mockTransactions } from '@/lib/data-store'; 
+import { mockDailySales } from '@/lib/data-store'; 
 import { format } from 'date-fns'; 
 
-// --- Mock Product Store is REMOVED ---
+// --- Mock Product Store is REMOVED (already done in previous step) ---
 
 const productSchema = z.object({
   id: z.string().optional(), 
@@ -29,7 +31,7 @@ const productSchema = z.object({
   stock: z.coerce.number().int().min(0, 'Stock cannot be negative'),
   category: z.string().optional(),
   imageUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-  dataAiHint: z.string().optional(), // Kept for potential future use, will be saved
+  dataAiHint: z.string().optional(),
   lowStockThreshold: z.coerce.number().int().min(0, 'Low stock threshold cannot be negative').optional(),
 });
 
@@ -53,7 +55,7 @@ export async function getProducts(companyId: string): Promise<Product[]> {
       companyProducts.push({ 
         id: docSnap.id, 
         ...docSnap.data(),
-        companyId: companyId // Ensure companyId is part of the product object
+        companyId: companyId 
       } as Product);
     });
     console.log(`Found ${companyProducts.length} products for companyId ${companyId}`);
@@ -76,7 +78,7 @@ export async function addProduct(formData: FormData, companyId: string) {
       return { success: false, errors: validation.error.flatten().fieldErrors };
     }
     
-    const { id, ...newProductData } = validation.data; // Exclude 'id' as Firestore will generate it
+    const { id, ...newProductData } = validation.data; 
 
     const productToSave = {
       ...newProductData,
@@ -121,23 +123,16 @@ export async function updateProduct(formData: FormData, companyId: string) {
     const { id: productId, ...updatedProductData } = validation.data;
     
     const productRef = doc(db, "companies", companyId, "products", productId);
-
-    // Optional: Verify product belongs to company before update (good for security if rules are not strict)
-    // const docSnap = await getDoc(productRef);
-    // if (!docSnap.exists() || docSnap.data()?.companyId !== companyId) {
-    //   return { success: false, errors: { form: ['Product not found or unauthorized.'] } };
-    // }
     
     const productToUpdate = {
         ...updatedProductData,
         price: Number(updatedProductData.price),
         stock: Number(updatedProductData.stock),
-        lowStockThreshold: updatedProductData.lowStockThreshold !== undefined ? Number(updatedProductData.lowStockThreshold) : 10, // Keep existing if undefined
-        imageUrl: updatedProductData.imageUrl || 'https://placehold.co/400x300.png', // Keep existing if empty
-        dataAiHint: updatedProductData.dataAiHint || updatedProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(), // Keep existing if empty
-        companyId: companyId, // Ensure companyId is part of the update
+        lowStockThreshold: updatedProductData.lowStockThreshold !== undefined ? Number(updatedProductData.lowStockThreshold) : 10,
+        imageUrl: updatedProductData.imageUrl || 'https://placehold.co/400x300.png', 
+        dataAiHint: updatedProductData.dataAiHint || updatedProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
+        companyId: companyId, 
     };
-
 
     await updateDoc(productRef, productToUpdate);
     
@@ -166,12 +161,6 @@ export async function deleteProduct(productId: string, companyId: string) {
     }
 
     const productRef = doc(db, "companies", companyId, "products", productId);
-    // Optional: Verify product exists and belongs to company before delete
-    // const docSnap = await getDoc(productRef);
-    // if (!docSnap.exists() || docSnap.data()?.companyId !== companyId) {
-    //   return { success: false, errors: { form: ['Product not found or unauthorized.'] } };
-    // }
-
     await deleteDoc(productRef);
     console.log(`Product ${productId} deleted from Firestore for company ${companyId}`);
     revalidatePath('/products');
@@ -204,7 +193,7 @@ export async function sellProduct(formData: FormData, companyId: string) {
     }
     
     const product = { id: docSnap.id, ...docSnap.data() } as Product;
-    if (product.companyId !== companyId) { // Should not happen if path is correct, but good check
+    if (product.companyId !== companyId) { 
       return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
     }
     if (product.stock < quantity) {
@@ -213,13 +202,27 @@ export async function sellProduct(formData: FormData, companyId: string) {
 
     const newStock = product.stock - quantity;
     await updateDoc(productRef, { stock: newStock });
-    product.stock = newStock; // Update local copy for return
+    product.stock = newStock; 
 
     console.log(`Sold ${quantity} of ${product.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
     
-    // Transaction and DailySales still use mock data
-    const today = format(new Date(), 'yyyy-MM-dd');
+    // Create Firestore transaction
     const saleAmount = quantity * product.price;
+    const transactionData = {
+      productId: product.id,
+      productName: product.name,
+      type: 'sale',
+      quantity: quantity,
+      amount: saleAmount,
+      timestamp: Timestamp.now(), // Use Firestore Timestamp for better querying/ordering
+      companyId: companyId,
+    };
+    const transactionsRef = collection(db, "companies", companyId, "transactions");
+    await addDoc(transactionsRef, transactionData);
+    console.log(`Sale transaction recorded in Firestore for company ${companyId}:`, transactionData);
+
+    // DailySales still use mock data
+    const today = format(new Date(), 'yyyy-MM-dd');
     let todaySaleEntry = mockDailySales.find(sale => sale.date === today && sale.companyId === companyId);
     if (todaySaleEntry) {
       todaySaleEntry.itemsSold += quantity;
@@ -232,18 +235,6 @@ export async function sellProduct(formData: FormData, companyId: string) {
         companyId: companyId,
       });
     }
-    const transaction: Transaction = {
-      id: `T${String(Date.now()).slice(-5)}${String(Math.floor(Math.random()*900)+100)}`,
-      productId: product.id,
-      productName: product.name,
-      type: 'sale',
-      quantity: quantity,
-      amount: saleAmount,
-      timestamp: new Date().toISOString(),
-      companyId: companyId,
-    };
-    mockTransactions.push(transaction);
-    console.log(`Mock transaction recorded for company ${companyId}:`, transaction);
     
     revalidatePath('/products');
     revalidatePath('/');
@@ -275,28 +266,28 @@ export async function restockProduct(formData: FormData, companyId: string) {
     }
     
     const product = { id: docSnap.id, ...docSnap.data() } as Product;
-    if (product.companyId !== companyId) { // Defensive check
+    if (product.companyId !== companyId) { 
       return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
     }
 
     const newStock = product.stock + quantity;
     await updateDoc(productRef, { stock: newStock });
-    product.stock = newStock; // Update local copy for return
+    product.stock = newStock; 
 
     console.log(`Restocked ${quantity} of ${product.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
     
-    // Transaction still uses mock data
-    const transaction: Transaction = {
-      id: `T${String(Date.now()).slice(-5)}${String(Math.floor(Math.random()*900)+100)}`,
+    // Create Firestore transaction
+    const transactionData = {
       productId: product.id,
       productName: product.name,
       type: 'restock',
       quantity: quantity,
-      timestamp: new Date().toISOString(),
+      timestamp: Timestamp.now(), // Use Firestore Timestamp
       companyId: companyId,
     };
-    mockTransactions.push(transaction);
-    console.log(`Mock transaction recorded for company ${companyId}:`, transaction);
+    const transactionsRef = collection(db, "companies", companyId, "transactions");
+    await addDoc(transactionsRef, transactionData);
+    console.log(`Restock transaction recorded in Firestore for company ${companyId}:`, transactionData);
 
     revalidatePath('/products');
     revalidatePath('/');
@@ -309,18 +300,29 @@ export async function restockProduct(formData: FormData, companyId: string) {
 
 export async function getTransactions(companyId: string): Promise<Transaction[]> {
   try {
-    // This function still uses mock data as per current scope
     if (!companyId || !companyId.startsWith('comp_')) {
         console.warn(`getTransactions called with invalid companyId: ${companyId}`);
         return [];
     }
-    await new Promise(resolve => setTimeout(resolve, 200));
-    const companyTransactions = mockTransactions
-      .filter(transaction => transaction.companyId === companyId)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    console.log(`Fetching transactions from Firestore for companyId: ${companyId}`);
+    const transactionsRef = collection(db, "companies", companyId, "transactions");
+    const q = query(transactionsRef, orderBy("timestamp", "desc"));
+    const querySnapshot = await getDocs(q);
+    
+    const companyTransactions: Transaction[] = [];
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      companyTransactions.push({ 
+        id: docSnap.id, 
+        ...data,
+        timestamp: (data.timestamp as Timestamp).toDate().toISOString(), // Convert Firestore Timestamp to ISO string
+        companyId: companyId 
+      } as Transaction);
+    });
+    console.log(`Found ${companyTransactions.length} transactions for companyId ${companyId} from Firestore.`);
     return companyTransactions;
   } catch (error) {
-    console.error(`Error in getTransactions for companyId ${companyId}:`, error);
+    console.error(`Error in getTransactions for companyId ${companyId} from Firestore:`, error);
     return [];
   }
 }
@@ -332,13 +334,11 @@ export async function getDailySales(companyId: string): Promise<DailySale[]> {
         console.warn(`getDailySales called with invalid companyId: ${companyId}`);
         return [];
     }
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await new Promise(resolve => setTimeout(resolve, 200)); // Simulate delay
     const companySales = mockDailySales.filter(sale => sale.companyId === companyId);
     return companySales;
-  } catch (error)
- {
+  } catch (error) {
     console.error(`Error in getDailySales for companyId ${companyId}:`, error);
     return [];
   }
 }
-    

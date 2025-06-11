@@ -5,18 +5,17 @@ import type { DailySale, Transaction } from '@/types';
 declare global {
   // eslint-disable-next-line no-var
   var __mockDailySalesStore__: DailySale[] | undefined;
-  // eslint-disable-next-line no-var
-  var __mockTransactionsStore__: Transaction[] | undefined;
+  // --- HMR for mockTransactionsStore is REMOVED ---
 }
 
 export let mockDailySales: DailySale[];
-export let mockTransactions: Transaction[];
+// --- mockTransactions export is REMOVED ---
 
 if (process.env.NODE_ENV === 'production') {
   mockDailySales = [
     // Initial production data if any, or empty.
   ];
-  mockTransactions = [];
+  // --- mockTransactions production initialization is REMOVED ---
 } else {
   if (!global.__mockDailySalesStore__) {
     // Initialize with some default data for development
@@ -28,14 +27,7 @@ if (process.env.NODE_ENV === 'production') {
   }
   mockDailySales = global.__mockDailySalesStore__;
 
-  if (!global.__mockTransactionsStore__) {
-    global.__mockTransactionsStore__ = [
-        // Example initial transaction if needed for comp_alpha_corp_123
-      { id: 'T001', productId: 'P001', productName: 'Organic Coffee Beans', type: 'sale', quantity: 2, amount: 30.00, timestamp: new Date(Date.now() - 86400000).toISOString(), companyId: 'comp_alpha_corp_123' },
-      { id: 'T002', productId: 'P002', productName: 'Artisan Bread Loaf', type: 'restock', quantity: 10, timestamp: new Date(Date.now() - 172800000).toISOString(), companyId: 'comp_alpha_corp_123' },
-    ];
-  }
-  mockTransactions = global.__mockTransactionsStore__;
+  // --- mockTransactions development initialization is REMOVED ---
 }
 // --- End of HMR-Resilient Mock Stores ---
 
@@ -44,6 +36,4 @@ export async function logAllSales() {
   console.log("Current all mockDailySales:", JSON.stringify(mockDailySales, null, 2));
 }
 
-export async function logAllTransactions() {
-  console.log("Current all mockTransactions:", JSON.stringify(mockTransactions, null, 2));
-}
+// --- logAllTransactions function is REMOVED ---
