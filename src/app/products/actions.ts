@@ -14,14 +14,13 @@ import {
   deleteDoc, 
   query, 
   where,
-  orderBy, // Added for ordering transactions
-  Timestamp, // Added for Firestore Timestamps
-  getDoc
+  orderBy, 
+  Timestamp, 
+  getDoc,
+  setDoc, // Added for setting daily sales doc
+  FieldValue // Added for incrementing sales figures
 } from 'firebase/firestore';
-import { mockDailySales } from '@/lib/data-store'; 
 import { format } from 'date-fns'; 
-
-// --- Mock Product Store is REMOVED (already done in previous step) ---
 
 const productSchema = z.object({
   id: z.string().optional(), 
@@ -214,27 +213,24 @@ export async function sellProduct(formData: FormData, companyId: string) {
       type: 'sale',
       quantity: quantity,
       amount: saleAmount,
-      timestamp: Timestamp.now(), // Use Firestore Timestamp for better querying/ordering
+      timestamp: Timestamp.now(), 
       companyId: companyId,
     };
     const transactionsRef = collection(db, "companies", companyId, "transactions");
     await addDoc(transactionsRef, transactionData);
     console.log(`Sale transaction recorded in Firestore for company ${companyId}:`, transactionData);
 
-    // DailySales still use mock data
-    const today = format(new Date(), 'yyyy-MM-dd');
-    let todaySaleEntry = mockDailySales.find(sale => sale.date === today && sale.companyId === companyId);
-    if (todaySaleEntry) {
-      todaySaleEntry.itemsSold += quantity;
-      todaySaleEntry.totalRevenue += saleAmount;
-    } else {
-      mockDailySales.push({
-        date: today,
-        itemsSold: quantity,
-        totalRevenue: saleAmount,
-        companyId: companyId,
-      });
-    }
+    // Update DailySales in Firestore
+    const todayDateString = format(new Date(), 'yyyy-MM-dd');
+    const dailySaleRef = doc(db, "companies", companyId, "dailySales", todayDateString);
+    
+    await setDoc(dailySaleRef, {
+      date: todayDateString,
+      itemsSold: FieldValue.increment(quantity),
+      totalRevenue: FieldValue.increment(saleAmount),
+      companyId: companyId,
+    }, { merge: true }); // Use merge: true to create or update
+    console.log(`Daily sale for ${todayDateString} updated in Firestore for company ${companyId}.`);
     
     revalidatePath('/products');
     revalidatePath('/');
@@ -276,13 +272,12 @@ export async function restockProduct(formData: FormData, companyId: string) {
 
     console.log(`Restocked ${quantity} of ${product.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
     
-    // Create Firestore transaction
     const transactionData = {
       productId: product.id,
       productName: product.name,
       type: 'restock',
       quantity: quantity,
-      timestamp: Timestamp.now(), // Use Firestore Timestamp
+      timestamp: Timestamp.now(), 
       companyId: companyId,
     };
     const transactionsRef = collection(db, "companies", companyId, "transactions");
@@ -315,7 +310,7 @@ export async function getTransactions(companyId: string): Promise<Transaction[]>
       companyTransactions.push({ 
         id: docSnap.id, 
         ...data,
-        timestamp: (data.timestamp as Timestamp).toDate().toISOString(), // Convert Firestore Timestamp to ISO string
+        timestamp: (data.timestamp as Timestamp).toDate().toISOString(), 
         companyId: companyId 
       } as Transaction);
     });
@@ -329,16 +324,34 @@ export async function getTransactions(companyId: string): Promise<Transaction[]>
 
 export async function getDailySales(companyId: string): Promise<DailySale[]> {
   try {
-    // This function still uses mock data as per current scope
     if (!companyId || !companyId.startsWith('comp_')) {
         console.warn(`getDailySales called with invalid companyId: ${companyId}`);
         return [];
     }
-    await new Promise(resolve => setTimeout(resolve, 200)); // Simulate delay
-    const companySales = mockDailySales.filter(sale => sale.companyId === companyId);
-    return companySales;
+    console.log(`Fetching daily sales from Firestore for companyId: ${companyId}`);
+    const dailySalesRef = collection(db, "companies", companyId, "dailySales");
+    // Order by date (which is the document ID, a string 'YYYY-MM-DD')
+    const q = query(dailySalesRef, orderBy(doc(db, "").id, "asc")); // Firestore orders document IDs lexicographically
+    
+    const querySnapshot = await getDocs(q);
+    
+    const companyDailySales: DailySale[] = [];
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      companyDailySales.push({ 
+        // id is the date string itself, which matches the 'date' field in DailySale type
+        date: docSnap.id, 
+        totalRevenue: data.totalRevenue,
+        itemsSold: data.itemsSold,
+        companyId: data.companyId,
+      } as DailySale);
+    });
+    console.log(`Found ${companyDailySales.length} daily sales records for companyId ${companyId} from Firestore.`);
+    // Ensure the data is sorted by date string for consistent chart display if Firestore's ID ordering isn't sufficient for all cases
+    companyDailySales.sort((a, b) => a.date.localeCompare(b.date));
+    return companyDailySales;
   } catch (error) {
-    console.error(`Error in getDailySales for companyId ${companyId}:`, error);
+    console.error(`Error in getDailySales for companyId ${companyId} from Firestore:`, error);
     return [];
   }
 }
