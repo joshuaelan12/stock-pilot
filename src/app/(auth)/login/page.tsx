@@ -25,8 +25,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { loginUser } from '@/app/auth/actions';
-import { useState, useEffect } from 'react';
+import { loginUser, getUserCompanyProfile } from '@/app/auth/actions'; // Import getUserCompanyProfile
+import { useState } from 'react'; // Removed useEffect as it's not directly used here
 import { Loader2 } from 'lucide-react';
 import Logo from '@/components/logo';
 
@@ -41,7 +41,8 @@ export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [attemptedLogin, setAttemptedLogin] = useState(false);
+  const [attemptedLoginAndProfileFetch, setAttemptedLoginAndProfileFetch] = useState(false);
+
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -53,49 +54,65 @@ export default function LoginPage() {
 
   async function onSubmit(data: LoginFormValues) {
     setIsSubmitting(true);
-    setAttemptedLogin(false); // Reset on new submit
+    setAttemptedLoginAndProfileFetch(false);
     const formData = new FormData();
     formData.append('email', data.email);
     formData.append('password', data.password);
 
-    const result = await loginUser(formData); 
+    const loginResult = await loginUser(formData); 
     
-    if (result.success && result.user) {
-      // Firebase login was successful. Now, try to get company details from localStorage.
-      // These should have been set by the SignupPage or a previous login.
-      const companyId = localStorage.getItem('currentCompanyId');
-      const companyName = localStorage.getItem('currentCompanyName');
+    if (loginResult.success && loginResult.user) {
+      // Firebase login was successful. Now, fetch company profile from Firestore.
+      const profileResult = await getUserCompanyProfile(loginResult.user.uid);
+      setAttemptedLoginAndProfileFetch(true);
 
-      if (companyId && companyId.startsWith('comp_') && companyName && companyName.length >= 2) {
-        toast({
-          title: 'Login Successful',
-          description: `Welcome back, ${companyName}! Redirecting to dashboard...`,
-        });
-        // localStorage items are already set, or re-set if needed (though loginUser doesn't return them)
-        console.log('LoginPage: Using company details from localStorage:', { companyId, companyName });
-        router.push('/'); 
+
+      if (profileResult.success && profileResult.profile) {
+        const { companyId, companyName } = profileResult.profile;
+        if (companyId && companyId.startsWith('comp_') && companyName && companyName.length >= 2) {
+          // Store fetched company details in localStorage (acts as a session cache)
+          localStorage.setItem('currentCompanyId', companyId);
+          localStorage.setItem('currentCompanyName', companyName);
+          console.log('LoginPage: Fetched company profile from Firestore and stored to localStorage:', { companyId, companyName });
+
+          toast({
+            title: 'Login Successful',
+            description: `Welcome back, ${companyName}! Redirecting to dashboard...`,
+          });
+          router.push('/'); 
+        } else {
+          // Profile fetched, but company details are invalid/missing in the profile
+          console.warn('LoginPage: Firebase login successful, profile fetched, but company details in profile are invalid/missing.', profileResult.profile);
+          toast({
+            title: 'Login Successful, Company Setup Incomplete',
+            description: "Your company information seems incomplete in your profile. Please contact support or try signing up again if this is unexpected.",
+            variant: 'destructive', 
+            duration: 10000, 
+          });
+          // Don't redirect, user needs to resolve this.
+        }
       } else {
-        // Firebase login successful, but no valid company details in localStorage.
-        // This might happen if user cleared localStorage or signup flow was interrupted.
-        console.warn('LoginPage: Firebase login successful, but company details not found or invalid in localStorage.');
+        // Firebase login successful, but failed to fetch company profile from Firestore.
+        console.warn('LoginPage: Firebase login successful, but failed to fetch company profile from Firestore.', profileResult.error);
         toast({
-          title: 'Login Successful, Company Details Needed',
-          description: "We couldn't find your company information in this browser. This can happen if browser data was cleared or this is a new device. Please ensure you have completed the signup process on this device.",
+          title: 'Login Successful, Profile Issue',
+          description: profileResult.error || "Could not retrieve your company information. This can happen if your signup was incomplete or if you're on a new device. Please try signing up on this device, or contact support.",
           variant: 'default', 
           duration: 10000, 
         });
-        setAttemptedLogin(true); // Indicate login was attempted, to show specific message below form if needed.
-        // Don't redirect to dashboard, user needs to resolve company info.
+        // Don't redirect.
       }
     } else {
-      const errorMessage = typeof result.error === 'string' 
-        ? result.error 
-        : (result.error && (result.error.email?.[0] || result.error.password?.[0])) || 'Invalid email or password. Please try again.';
+      // Firebase login failed
+      const errorMessage = typeof loginResult.error === 'string' 
+        ? loginResult.error 
+        : (loginResult.error && (loginResult.error.email?.[0] || loginResult.error.password?.[0])) || 'Invalid email or password. Please try again.';
       toast({
         title: 'Login Failed',
         description: errorMessage,
         variant: 'destructive',
       });
+      setAttemptedLoginAndProfileFetch(true); // Indicate login attempt failed
     }
     setIsSubmitting(false);
   }
@@ -146,10 +163,11 @@ export default function LoginPage() {
             </Button>
           </form>
         </Form>
-        {attemptedLogin && !localStorage.getItem('currentCompanyId') && (
+        {attemptedLoginAndProfileFetch && !localStorage.getItem('currentCompanyId') && (
           <p className="mt-4 text-sm text-center text-yellow-600 dark:text-yellow-400">
-            Login successful, but company information is not set up for this account in this browser.
-            Please ensure you have completed the signup process fully.
+            Login process initiated. If successful but you are not redirected,
+            your company information might not be set up for this account.
+            Consider signing up or contacting support.
           </p>
         )}
       </CardContent>
@@ -164,4 +182,3 @@ export default function LoginPage() {
     </Card>
   );
 }
-

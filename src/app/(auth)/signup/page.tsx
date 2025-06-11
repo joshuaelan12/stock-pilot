@@ -62,15 +62,9 @@ export default function SignupPage() {
     const result = await signupUser(formData);
 
     if (result.success && result.user) {
-      // Store companyId and companyName in localStorage after successful signup
-      // This is a temporary bridge until company data is stored in a database (e.g., Firestore)
-      if (result.user.companyId && result.user.companyName) {
-        localStorage.setItem('currentCompanyId', result.user.companyId);
-        localStorage.setItem('currentCompanyName', result.user.companyName);
-        console.log('SignupPage: Stored company details to localStorage:', { companyId: result.user.companyId, companyName: result.user.companyName });
-      } else {
-        console.warn('SignupPage: Company details not returned from signupUser action. This is unexpected with Firebase integration.');
-      }
+      // Company details are now stored in Firestore by the signupUser action.
+      // No longer need to store them in localStorage from here.
+      console.log('SignupPage: Firebase user created. Company profile stored in Firestore.');
 
       toast({
         title: 'Signup Successful',

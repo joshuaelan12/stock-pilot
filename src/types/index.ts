@@ -41,9 +41,18 @@ export interface StockLevel {
   companyId: string; // Added for multi-tenancy
 }
 
+// Represents the user profile data stored in Firestore
+export interface UserProfile {
+  uid: string;
+  email: string | null;
+  companyName: string;
+  companyId: string;
+  createdAt: string; // ISO Date string for when the profile was created
+}
+
+// Minimal user type for Firebase Auth interactions if needed,
+// but UserProfile will be the primary type for app-level user data.
 export interface User {
-  uid: string; // Firebase User ID
-  email: string | null; // Firebase email can be null
-  companyName?: string; // Will be sourced from localStorage for now
-  companyId?: string; // Will be sourced from localStorage for now
+  uid: string; 
+  email: string | null; 
 }

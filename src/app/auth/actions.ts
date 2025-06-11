@@ -2,14 +2,13 @@
 'use server';
 
 import { z } from 'zod';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase'; // Import db for Firestore
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword 
 } from 'firebase/auth';
-import type { User } from '@/types'; // User type will be simpler now
-
-// --- Mock User Store is REMOVED ---
+import { doc, setDoc, getDoc, Timestamp } from 'firebase/firestore'; // Firestore functions
+import type { UserProfile } from '@/types';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -36,8 +35,9 @@ export async function loginUser(formData: FormData) {
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
     console.log('Firebase login successful for:', firebaseUser.email);
-    // Note: companyName and companyId are NOT returned by Firebase Auth.
-    // The client (LoginPage) will be responsible for trying to get these from localStorage.
+    
+    // User is authenticated with Firebase.
+    // The client (LoginPage) will now call getUserCompanyProfile to fetch company details.
     return { 
       success: true, 
       user: { 
@@ -79,24 +79,37 @@ export async function signupUser(formData: FormData) {
   const normalizedCompanyName = companyName.trim().toLowerCase().replace(/\s+/g, '_');
 
   try {
+    // 1. Create Firebase Auth user
     const userCredential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
     const firebaseUser = userCredential.user;
     
-    // IMPORTANT: companyId and companyName are NOT stored in Firebase Auth.
-    // They are generated here and returned to the client (SignupPage)
-    // so it can store them in localStorage. This is a temporary bridge.
-    // In a real app, this info would be saved to a database (e.g., Firestore)
-    // associated with firebaseUser.uid.
+    // 2. Generate companyId
     const companyId = `comp_${normalizedCompanyName}_${Date.now()}`;
-    const userToReturn: User & { companyName: string; companyId: string } = { // Explicitly type what's returned
+    const trimmedCompanyName = companyName.trim();
+
+    // 3. Create user profile document in Firestore
+    const userProfileForDb: Omit<UserProfile, 'createdAt'> & { createdAt: Timestamp } = {
       uid: firebaseUser.uid,
       email: firebaseUser.email,
-      companyName: companyName.trim(), 
+      companyName: trimmedCompanyName,
       companyId: companyId,
+      createdAt: Timestamp.now(),
     };
+    
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    await setDoc(userDocRef, userProfileForDb);
 
-    console.log('Firebase signup successful for:', firebaseUser.email, 'Generated company details:', {companyName: userToReturn.companyName, companyId: userToReturn.companyId});
-    return { success: true, user: userToReturn };
+    console.log('Firebase signup successful for:', firebaseUser.email, 'User profile created in Firestore with companyId:', companyId);
+    
+    // Return basic user info. Client will fetch full profile if needed after login.
+    return { 
+      success: true, 
+      user: { 
+        uid: firebaseUser.uid, 
+        email: firebaseUser.email 
+        // No longer returning companyId and companyName here
+      } 
+    };
 
   } catch (error: any) {
     console.error('Firebase signup error:', error);
@@ -117,5 +130,35 @@ export async function signupUser(formData: FormData) {
       }
     }
     return { success: false, error: errorMessage };
+  }
+}
+
+
+export async function getUserCompanyProfile(uid: string): Promise<{ success: boolean; profile?: UserProfile; error?: string }> {
+  if (!uid) {
+    return { success: false, error: 'User ID is required.' };
+  }
+  try {
+    const userDocRef = doc(db, 'users', uid);
+    const docSnap = await getDoc(userDocRef);
+
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      const profile: UserProfile = {
+        uid: data.uid,
+        email: data.email,
+        companyName: data.companyName,
+        companyId: data.companyId,
+        createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
+      };
+      console.log(`User profile fetched for UID ${uid}:`, profile);
+      return { success: true, profile };
+    } else {
+      console.warn(`No user profile found in Firestore for UID: ${uid}`);
+      return { success: false, error: 'User profile not found.' };
+    }
+  } catch (error: any) {
+    console.error('Error fetching user profile from Firestore:', error);
+    return { success: false, error: 'Failed to fetch user profile.' };
   }
 }
