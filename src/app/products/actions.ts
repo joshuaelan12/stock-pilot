@@ -51,10 +51,20 @@ export async function getProducts(companyId: string): Promise<Product[]> {
     const querySnapshot = await getDocs(productsRef);
     const companyProducts: Product[] = [];
     querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
       companyProducts.push({ 
         id: docSnap.id, 
-        ...docSnap.data(),
-        companyId: companyId 
+        name: data.name,
+        description: data.description,
+        price: data.price,
+        stock: data.stock,
+        category: data.category,
+        imageUrl: data.imageUrl,
+        lastRestocked: data.lastRestocked, // Assuming it's stored as ISO string or undefined
+        salesVelocity: data.salesVelocity,
+        companyId: data.companyId,
+        dataAiHint: data.dataAiHint,
+        lowStockThreshold: data.lowStockThreshold,
       } as Product);
     });
     console.log(`Found ${companyProducts.length} products for companyId ${companyId}`);
@@ -94,8 +104,16 @@ export async function addProduct(formData: FormData, companyId: string) {
     
     const newProduct: Product = {
       id: docRef.id,
-      ...productToSave
-    } as Product;
+      name: productToSave.name,
+      description: productToSave.description,
+      price: productToSave.price,
+      stock: productToSave.stock,
+      category: productToSave.category,
+      imageUrl: productToSave.imageUrl,
+      companyId: productToSave.companyId,
+      dataAiHint: productToSave.dataAiHint,
+      lowStockThreshold: productToSave.lowStockThreshold,
+    };
 
     console.log(`Product added to Firestore for company ${companyId}:`, newProduct);
     revalidatePath('/products');
@@ -137,8 +155,16 @@ export async function updateProduct(formData: FormData, companyId: string) {
     
     const updatedProduct: Product = {
       id: productId,
-      ...productToUpdate
-    } as Product;
+      name: productToUpdate.name,
+      description: productToUpdate.description,
+      price: productToUpdate.price,
+      stock: productToUpdate.stock,
+      category: productToUpdate.category,
+      imageUrl: productToUpdate.imageUrl,
+      companyId: productToUpdate.companyId,
+      dataAiHint: productToUpdate.dataAiHint,
+      lowStockThreshold: productToUpdate.lowStockThreshold,
+    };
     
     console.log(`Product updated in Firestore for company ${companyId}:`, updatedProduct);
     revalidatePath('/products');
@@ -192,24 +218,23 @@ export async function sellProduct(formData: FormData, companyId: string) {
       return { success: false, errors: { form: ['Product not found.'] } };
     }
     
-    const product = { id: docSnap.id, ...docSnap.data() } as Product;
-    if (product.companyId !== companyId) { 
+    const productData = docSnap.data() as Omit<Product, 'id'>; // Get product data
+    if (productData.companyId !== companyId) { 
       return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
     }
-    if (product.stock < quantity) {
+    if (productData.stock < quantity) {
       return { success: false, errors: { quantity: ['Cannot sell more than available stock.'] } };
     }
 
-    const newStock = product.stock - quantity;
+    const newStock = productData.stock - quantity;
     await updateDoc(productRef, { stock: newStock });
-    product.stock = newStock; 
-
-    console.log(`Sold ${quantity} of ${product.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
     
-    const saleAmount = quantity * product.price;
+    console.log(`Sold ${quantity} of ${productData.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
+    
+    const saleAmount = quantity * productData.price;
     const transactionData = {
-      productId: product.id,
-      productName: product.name,
+      productId: productId,
+      productName: productData.name,
       type: 'sale',
       quantity: quantity,
       amount: saleAmount,
@@ -224,17 +249,33 @@ export async function sellProduct(formData: FormData, companyId: string) {
     const dailySaleRef = doc(db, "companies", companyId, "dailySales", todayDateString);
     
     await setDoc(dailySaleRef, {
-      date: todayDateString,
+      date: todayDateString, // Though ID is date, useful to have it in data too
       itemsSold: FieldValue.increment(quantity),
       totalRevenue: FieldValue.increment(saleAmount),
       companyId: companyId,
     }, { merge: true }); 
     console.log(`Daily sale for ${todayDateString} updated in Firestore for company ${companyId}.`);
     
+    const returnableProduct: Product = {
+        id: productId,
+        name: productData.name,
+        description: productData.description,
+        price: productData.price,
+        stock: newStock, // Use the newStock value
+        category: productData.category,
+        imageUrl: productData.imageUrl,
+        lastRestocked: productData.lastRestocked,
+        salesVelocity: productData.salesVelocity,
+        companyId: productData.companyId,
+        dataAiHint: productData.dataAiHint,
+        lowStockThreshold: productData.lowStockThreshold,
+      };
+
     revalidatePath('/products');
     revalidatePath('/');
-    return { success: true, product: product };
-  } catch (e: any) {
+    return { success: true, product: returnableProduct };
+  } catch (e: any)
+{
     console.error(`INTERNAL SERVER ERROR in sellProduct for company ${companyId}, product ${productId}:`, e);
     return { success: false, errors: { form: ['An unexpected server error occurred. Please try again.'] } };
   }
@@ -261,20 +302,19 @@ export async function restockProduct(formData: FormData, companyId: string) {
       return { success: false, errors: { form: ['Product not found.'] } };
     }
     
-    const product = { id: docSnap.id, ...docSnap.data() } as Product;
-    if (product.companyId !== companyId) { 
+    const productData = docSnap.data() as Omit<Product, 'id'>;
+    if (productData.companyId !== companyId) { 
       return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
     }
 
-    const newStock = product.stock + quantity;
+    const newStock = productData.stock + quantity;
     await updateDoc(productRef, { stock: newStock });
-    product.stock = newStock; 
 
-    console.log(`Restocked ${quantity} of ${product.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
+    console.log(`Restocked ${quantity} of ${productData.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
     
     const transactionData = {
-      productId: product.id,
-      productName: product.name,
+      productId: productId,
+      productName: productData.name,
       type: 'restock',
       quantity: quantity,
       timestamp: Timestamp.now(), 
@@ -284,9 +324,24 @@ export async function restockProduct(formData: FormData, companyId: string) {
     await addDoc(transactionsRef, transactionData);
     console.log(`Restock transaction recorded in Firestore for company ${companyId}:`, transactionData);
 
+    const returnableProduct: Product = {
+        id: productId,
+        name: productData.name,
+        description: productData.description,
+        price: productData.price,
+        stock: newStock, // Use the newStock value
+        category: productData.category,
+        imageUrl: productData.imageUrl,
+        lastRestocked: productData.lastRestocked,
+        salesVelocity: productData.salesVelocity,
+        companyId: productData.companyId,
+        dataAiHint: productData.dataAiHint,
+        lowStockThreshold: productData.lowStockThreshold,
+      };
+
     revalidatePath('/products');
     revalidatePath('/');
-    return { success: true, product: product };
+    return { success: true, product: returnableProduct };
   } catch (e: any) {
     console.error(`INTERNAL SERVER ERROR in restockProduct for company ${companyId}, product ${productId}:`, e);
     return { success: false, errors: { form: ['An unexpected server error occurred. Please try again.'] } };
@@ -301,6 +356,7 @@ export async function getTransactions(companyId: string): Promise<Transaction[]>
     }
     console.log(`Fetching transactions from Firestore for companyId: ${companyId}`);
     const transactionsRef = collection(db, "companies", companyId, "transactions");
+    // Order by timestamp descending
     const q = query(transactionsRef, orderBy("timestamp", "desc"));
     const querySnapshot = await getDocs(q);
     
@@ -309,9 +365,13 @@ export async function getTransactions(companyId: string): Promise<Transaction[]>
       const data = docSnap.data();
       companyTransactions.push({ 
         id: docSnap.id, 
-        ...data,
+        productId: data.productId,
+        productName: data.productName,
+        type: data.type,
+        quantity: data.quantity,
+        amount: data.amount,
         timestamp: (data.timestamp as Timestamp).toDate().toISOString(), 
-        companyId: companyId 
+        companyId: data.companyId 
       } as Transaction);
     });
     console.log(`Found ${companyTransactions.length} transactions for companyId ${companyId} from Firestore.`);
@@ -330,25 +390,28 @@ export async function getDailySales(companyId: string): Promise<DailySale[]> {
     }
     console.log(`Fetching daily sales from Firestore for companyId: ${companyId}`);
     const dailySalesRef = collection(db, "companies", companyId, "dailySales");
-    const q = query(dailySalesRef, orderBy(doc(db, "").id, "asc")); 
-    
+    // Order by date (document ID) ascending
+    const q = query(dailySalesRef, orderBy(doc(dailySalesRef, "").id, "asc")); // This is Firestore's way to order by document ID
+
     const querySnapshot = await getDocs(q);
     
     const companyDailySales: DailySale[] = [];
     querySnapshot.forEach((docSnap) => {
       const data = docSnap.data();
       companyDailySales.push({ 
-        date: docSnap.id, 
+        date: docSnap.id, // The document ID is the date string 'YYYY-MM-DD'
         totalRevenue: data.totalRevenue,
         itemsSold: data.itemsSold,
-        companyId: data.companyId,
+        companyId: data.companyId, // Should match currentCompanyId
       } as DailySale);
     });
     console.log(`Found ${companyDailySales.length} daily sales records for companyId ${companyId} from Firestore.`);
-    companyDailySales.sort((a, b) => a.date.localeCompare(b.date));
+    // Already sorted by Firestore query (by document ID which is date)
+    // companyDailySales.sort((a, b) => a.date.localeCompare(b.date)); // No longer strictly needed if Firestore orders correctly by ID
     return companyDailySales;
   } catch (error) {
     console.error(`Error in getDailySales for companyId ${companyId} from Firestore:`, error);
     return [];
   }
 }
+

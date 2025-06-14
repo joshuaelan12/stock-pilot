@@ -28,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sellProduct, restockProduct } from '../actions';
 import { useState, useEffect } from 'react';
 import { Loader2, ArrowDownCircle, ArrowUpCircle, ShoppingCart, PackagePlus } from 'lucide-react';
+import { useRouter } from 'next/navigation'; // Import useRouter
 
 const stockAdjustmentFormSchema = z.object({
   quantity: z.coerce.number().int().min(1, { message: 'Quantity must be at least 1.' }),
@@ -54,6 +55,7 @@ export function StockAdjustmentDialog({
   companyId,
 }: StockAdjustmentDialogProps) {
   const { toast } = useToast();
+  const router = useRouter(); // Initialize useRouter
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<StockAdjustmentFormValues>({
@@ -74,12 +76,7 @@ export function StockAdjustmentDialog({
   }, [product, open, form]);
 
   const maxSellQuantity = product?.stock;
-  // Client-side validation for max quantity when selling is good for UX,
-  // but the server-side action (`sellProduct`) has the definitive validation.
-  // The `max` attribute on the input also helps.
   
-  // form.trigger(); // Re-trigger validation if schema changes due to product stock - this is not how resolver updates are typically handled.
-
   async function onSubmit(data: StockAdjustmentFormValues) {
     if (!companyId || !product || !adjustmentType) {
       toast({
@@ -106,7 +103,8 @@ export function StockAdjustmentDialog({
           title: `Product ${adjustmentType === 'sell' ? 'Sold' : 'Restocked'}`,
           description: `${product.name} stock has been updated.`,
         });
-        onFormSubmit();
+        onFormSubmit(); // For product page refresh
+        router.refresh(); // For dashboard and other current route data refresh
         onOpenChange(false);
       } else {
         const errorMessages = result.errors
@@ -189,3 +187,4 @@ export function StockAdjustmentDialog({
     </Dialog>
   );
 }
+
