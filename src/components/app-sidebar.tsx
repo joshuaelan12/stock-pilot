@@ -20,6 +20,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { auth } from '@/lib/firebase'; // Import Firebase auth instance
 import { signOut } from 'firebase/auth'; // Import signOut function
 import { useToast } from '@/hooks/use-toast';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 
 
 const navItems = [
@@ -29,7 +30,7 @@ const navItems = [
 ];
 
 export default function AppSidebar() {
-  const { open } = useSidebar();
+  const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
   const router = useRouter(); 
   const { toast } = useToast();
 
@@ -46,8 +47,8 @@ export default function AppSidebar() {
     }
   };
 
-  return (
-    <Sidebar collapsible="icon" variant="sidebar" side="left">
+  const sidebarContent = (
+    <>
       <SidebarHeader className="p-4">
         <Link href="/" className="flex items-center gap-2">
           <Logo />
@@ -87,6 +88,28 @@ export default function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+        <SheetContent className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground sm:max-w-sm" side="left">
+            <SheetHeader className="sr-only">
+                <SheetTitle>Main Navigation</SheetTitle>
+            </SheetHeader>
+            <div className="flex h-full w-full flex-col">{sidebarContent}</div>
+        </SheetContent>
+      </Sheet>
+    )
+  }
+
+
+  return (
+    <Sidebar collapsible="icon" variant="sidebar" side="left">
+      <div className="hidden h-full flex-col md:flex">
+        {sidebarContent}
+      </div>
     </Sidebar>
   );
 }
