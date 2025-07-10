@@ -1,7 +1,7 @@
 
 'use server';
 
-import type { Product, Transaction, DailySale } from '@/types';
+import type { Product, Transaction, DailySale, UserProfile } from '@/types';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/firebase'; // Import Firestore instance
@@ -166,7 +166,6 @@ export async function updateProduct(formData: FormData, companyId: string) {
 
     await updateDoc(productRef, productToUpdate);
     
-    // Fetch the potentially existing lastRestocked value to preserve it if not updated
     const currentDoc = await getDoc(productRef);
     const currentData = currentDoc.data();
     let isoLastRestocked: string | undefined = undefined;
@@ -217,7 +216,8 @@ export async function deleteProduct(productId: string, companyId: string) {
     revalidatePath('/products');
     revalidatePath('/'); 
     return { success: true };
-  } catch (e: any) {
+  } catch (e: any)
+   {
     console.error("INTERNAL SERVER ERROR in deleteProduct:", e);
     return { success: false, errors: { form: ['An unexpected server error occurred. Please try again.'] } };
   }
@@ -271,15 +271,27 @@ export async function sellProduct(formData: FormData, companyId: string) {
     await addDoc(transactionsRef, transactionData);
     console.log(`Sale transaction recorded in Firestore for company ${companyId}:`, transactionData);
 
+    // Manual increment logic to avoid FieldValue which might cause issues
     const todayDateString = format(new Date(), 'yyyy-MM-dd');
     const dailySaleRef = doc(db, "companies", companyId, "dailySales", todayDateString);
-    
-    await setDoc(dailySaleRef, {
-      date: todayDateString,
-      itemsSold: FieldValue.increment(quantity),
-      totalRevenue: FieldValue.increment(saleAmount),
-      companyId: companyId,
-    }, { merge: true }); 
+    const dailySaleSnap = await getDoc(dailySaleRef);
+
+    if (dailySaleSnap.exists()) {
+      const currentData = dailySaleSnap.data();
+      const newItemsSold = (currentData.itemsSold || 0) + quantity;
+      const newTotalRevenue = (currentData.totalRevenue || 0) + saleAmount;
+      await updateDoc(dailySaleRef, {
+        itemsSold: newItemsSold,
+        totalRevenue: newTotalRevenue,
+      });
+    } else {
+      await setDoc(dailySaleRef, {
+        date: todayDateString,
+        itemsSold: quantity,
+        totalRevenue: saleAmount,
+        companyId: companyId,
+      });
+    }
     console.log(`Daily sale for ${todayDateString} updated in Firestore for company ${companyId}.`);
     
     let isoLastRestocked: string | undefined = undefined;
@@ -450,4 +462,6 @@ export async function getDailySales(companyId: string): Promise<DailySale[]> {
     return [];
   }
 }
+    
+
     
