@@ -6,10 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import type { Product, Transaction, DailySale } from '@/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getProducts, getTransactions, getDailySales } from '@/app/products/actions'; // Import new actions
+import { getProducts, getTransactions, getDailySales } from '@/app/products/actions';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -26,7 +26,6 @@ export default function DashboardPage() {
   const [companyTransactions, setCompanyTransactions] = useState<Transaction[]>([]);
   const [companyDailySales, setCompanyDailySales] = useState<DailySale[]>([]);
   
-  // Derived states will be calculated using useMemo or directly in render logic
   const totalProducts = useMemo(() => companyProducts.length, [companyProducts]);
   
   const lowStockItems = useMemo(() => 
@@ -64,31 +63,52 @@ export default function DashboardPage() {
     setIsLoadingAuth(false);
   }, [router]);
 
+  const fetchData = useCallback(async (companyId: string) => {
+    setIsLoadingData(true);
+    try {
+      const [productsData, transactionsData, dailySalesData] = await Promise.all([
+        getProducts(companyId),
+        getTransactions(companyId),
+        getDailySales(companyId),
+      ]);
+      setCompanyProducts(productsData);
+      setCompanyTransactions(transactionsData);
+      setCompanyDailySales(dailySalesData);
+    } catch (error) {
+      console.error("DashboardPage: Error fetching data", error);
+      setCompanyProducts([]);
+      setCompanyTransactions([]);
+      setCompanyDailySales([]);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (currentCompanyId) {
-      setIsLoadingData(true);
-      const fetchData = async () => {
-        try {
-          const [productsData, transactionsData, dailySalesData] = await Promise.all([
-            getProducts(currentCompanyId),
-            getTransactions(currentCompanyId),
-            getDailySales(currentCompanyId),
-          ]);
-          setCompanyProducts(productsData);
-          setCompanyTransactions(transactionsData);
-          setCompanyDailySales(dailySalesData);
-        } catch (error) {
-          console.error("DashboardPage: Error fetching data", error);
-          setCompanyProducts([]);
-          setCompanyTransactions([]);
-          setCompanyDailySales([]);
-        } finally {
-          setIsLoadingData(false);
-        }
-      };
-      fetchData();
+      fetchData(currentCompanyId);
     }
-  }, [currentCompanyId]); 
+  }, [currentCompanyId, fetchData]); 
+  
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && currentCompanyId) {
+        fetchData(currentCompanyId);
+      }
+    };
+
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', () => {
+        if(currentCompanyId) fetchData(currentCompanyId);
+    });
+
+    return () => {
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', () => {
+        if(currentCompanyId) fetchData(currentCompanyId);
+    });
+    };
+  }, [currentCompanyId, fetchData]);
 
 
   if (isLoadingAuth || isLoadingData) {
@@ -103,7 +123,6 @@ export default function DashboardPage() {
   }
   
   if (!currentCompanyId) {
-    // This condition should ideally be caught by isLoadingAuth or the redirect in the first useEffect
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
