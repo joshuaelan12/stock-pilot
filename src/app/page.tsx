@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BarChart, CartesianGrid, XAxis, Bar, YAxis, LineChart, Line, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import type { Product, Transaction, DailySale } from '@/types';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Package, AlertTriangle, DollarSign, ShoppingCart, PackagePlus, History, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getProducts, getTransactions, getDailySales } from '@/app/products/actions';
@@ -63,7 +63,7 @@ export default function DashboardPage() {
     setIsLoadingAuth(false);
   }, [router]);
 
-  const fetchData = useCallback(async (companyId: string) => {
+  const fetchData = async (companyId: string) => {
     setIsLoadingData(true);
     try {
       const [productsData, transactionsData, dailySalesData] = await Promise.all([
@@ -82,33 +82,36 @@ export default function DashboardPage() {
     } finally {
       setIsLoadingData(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     if (currentCompanyId) {
       fetchData(currentCompanyId);
     }
-  }, [currentCompanyId, fetchData]); 
+  }, [currentCompanyId]); 
   
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && currentCompanyId) {
+    const handleFocus = () => {
+      if (currentCompanyId) {
+        console.log("Dashboard focused, fetching data...");
         fetchData(currentCompanyId);
       }
     };
 
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', () => {
-        if(currentCompanyId) fetchData(currentCompanyId);
+    window.addEventListener('focus', handleFocus);
+    // Also re-fetch when page becomes visible after being hidden
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            handleFocus();
+        }
     });
 
+
     return () => {
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', () => {
-        if(currentCompanyId) fetchData(currentCompanyId);
-    });
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
     };
-  }, [currentCompanyId, fetchData]);
+  }, [currentCompanyId]);
 
 
   if (isLoadingAuth || isLoadingData) {
