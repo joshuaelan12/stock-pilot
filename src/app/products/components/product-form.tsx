@@ -231,8 +231,14 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                     <FormItem>
                       <FormLabel>Price ($)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="e.g., 15.99" {...field} 
-                          onChange={e => field.onChange(parseFloat(e.target.value))} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g., 15.99"
+                          {...field}
+                          value={field.value === 0 ? '' : field.value}
+                          onChange={e => field.onChange(e.target.value === '' ? 0 : parseFloat(e.target.value))}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -245,8 +251,14 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                     <FormItem>
                       <FormLabel>Stock Quantity</FormLabel>
                       <FormControl>
-                        <Input type="number" step="1" placeholder="e.g., 100" {...field} 
-                          onChange={e => field.onChange(parseInt(e.target.value, 10))} />
+                        <Input
+                          type="number"
+                          step="1"
+                          placeholder="e.g., 100"
+                          {...field}
+                          value={field.value === 0 ? '' : field.value}
+                          onChange={e => field.onChange(e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -259,8 +271,14 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
                     <FormItem>
                       <FormLabel>Low Stock At</FormLabel>
                       <FormControl>
-                        <Input type="number" step="1" placeholder="e.g., 10" {...field} 
-                          onChange={e => field.onChange(parseInt(e.target.value, 10))} />
+                        <Input
+                          type="number"
+                          step="1"
+                          placeholder="e.g., 10"
+                          {...field}
+                          value={field.value === 0 ? '' : field.value}
+                          onChange={e => field.onChange(e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -315,7 +333,7 @@ export function ProductForm({ product, open, onOpenChange, onFormSubmit, company
             ) : (
               <PlusCircle className="mr-2 h-4 w-4" />
             )}
-            {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
+            {isSubmitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Save Changes')}
           </Button>
         </DialogFooter>
       </DialogContent>
