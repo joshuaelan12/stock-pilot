@@ -13,12 +13,10 @@ import {
   updateDoc, 
   deleteDoc, 
   query, 
-  // where, // No longer used directly here, but keep if future queries need it
   orderBy, 
   Timestamp, 
   getDoc,
   setDoc, 
-  FieldValue 
 } from 'firebase/firestore';
 import { format } from 'date-fns'; 
 
@@ -161,7 +159,6 @@ export async function updateProduct(formData: FormData, companyId: string) {
         imageUrl: updatedProductData.imageUrl || 'https://placehold.co/400x300.png', 
         dataAiHint: updatedProductData.dataAiHint || updatedProductData.name.split(' ').slice(0,2).join(' ').toLowerCase(),
         companyId: companyId, 
-        // lastRestocked is not updated through this form
     };
 
     await updateDoc(productRef, productToUpdate);
@@ -244,7 +241,7 @@ export async function sellProduct(formData: FormData, companyId: string) {
       return { success: false, errors: { form: ['Product not found.'] } };
     }
     
-    const productData = docSnap.data() as Omit<Product, 'id'> & { lastRestocked?: Timestamp | string }; // Allow for Timestamp initially
+    const productData = docSnap.data() as Omit<Product, 'id'> & { lastRestocked?: Timestamp | string }; 
     if (productData.companyId !== companyId) { 
       return { success: false, errors: { form: ['Unauthorized: Product does not belong to this company.'] } };
     }
@@ -271,7 +268,6 @@ export async function sellProduct(formData: FormData, companyId: string) {
     await addDoc(transactionsRef, transactionData);
     console.log(`Sale transaction recorded in Firestore for company ${companyId}:`, transactionData);
 
-    // Manual increment logic to avoid FieldValue which might cause issues
     const todayDateString = format(new Date(), 'yyyy-MM-dd');
     const dailySaleRef = doc(db, "companies", companyId, "dailySales", todayDateString);
     const dailySaleSnap = await getDoc(dailySaleRef);
@@ -283,6 +279,7 @@ export async function sellProduct(formData: FormData, companyId: string) {
       await updateDoc(dailySaleRef, {
         itemsSold: newItemsSold,
         totalRevenue: newTotalRevenue,
+        date: todayDateString, // Ensure date field is present
       });
     } else {
       await setDoc(dailySaleRef, {
@@ -354,10 +351,10 @@ export async function restockProduct(formData: FormData, companyId: string) {
     }
 
     const newStock = productData.stock + quantity;
-    const currentTimestamp = Timestamp.now(); // Get current time for lastRestocked
+    const currentTimestamp = Timestamp.now();
     await updateDoc(productRef, { 
       stock: newStock,
-      lastRestocked: currentTimestamp // Update lastRestocked on restock
+      lastRestocked: currentTimestamp 
     });
 
     console.log(`Restocked ${quantity} of ${productData.name} for company ${companyId}. New stock in Firestore: ${newStock}`);
@@ -367,7 +364,7 @@ export async function restockProduct(formData: FormData, companyId: string) {
       productName: productData.name,
       type: 'restock',
       quantity: quantity,
-      timestamp: currentTimestamp, // Use the same timestamp for transaction
+      timestamp: currentTimestamp,
       companyId: companyId,
     };
     const transactionsRef = collection(db, "companies", companyId, "transactions");
@@ -382,7 +379,7 @@ export async function restockProduct(formData: FormData, companyId: string) {
         stock: newStock,
         category: productData.category,
         imageUrl: productData.imageUrl,
-        lastRestocked: currentTimestamp.toDate().toISOString(), // Convert to ISO string for return
+        lastRestocked: currentTimestamp.toDate().toISOString(),
         salesVelocity: productData.salesVelocity,
         companyId: productData.companyId,
         dataAiHint: productData.dataAiHint,
@@ -439,9 +436,7 @@ export async function getDailySales(companyId: string): Promise<DailySale[]> {
     }
     console.log(`Fetching daily sales from Firestore for companyId: ${companyId}`);
     const dailySalesRef = collection(db, "companies", companyId, "dailySales");
-    // Correctly order by document ID (which is the date string)
-    const q = query(dailySalesRef, orderBy(doc(dailySalesRef, "").id, "asc"));
-
+    const q = query(dailySalesRef, orderBy("date", "asc"));
 
     const querySnapshot = await getDocs(q);
     
@@ -449,7 +444,7 @@ export async function getDailySales(companyId: string): Promise<DailySale[]> {
     querySnapshot.forEach((docSnap) => {
       const data = docSnap.data();
       companyDailySales.push({ 
-        date: docSnap.id, 
+        date: data.date, 
         totalRevenue: data.totalRevenue,
         itemsSold: data.itemsSold,
         companyId: data.companyId,
