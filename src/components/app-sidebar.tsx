@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation'; 
-import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft, BarChart } from 'lucide-react'; 
+import { useRouter } from 'next/navigation';
+import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft, BarChart, FileDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -21,18 +21,18 @@ import { signOut } from 'firebase/auth'; // Import signOut function
 import { useToast } from '@/hooks/use-toast';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 
-
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/products', label: 'Manage Products', icon: Boxes },
   { href: '/products/actions', label: 'Product Actions', icon: ArrowRightLeft },
   { href: '/restock-wizard', label: 'Restock Wizard', icon: Wand2 },
   { href: '/analytics', label: 'Analytics', icon: BarChart },
+  { href: '/reports', label: 'Reports', icon: FileDown },
 ];
 
 export default function AppSidebar() {
   const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
-  const router = useRouter(); 
+  const router = useRouter();
   const { toast } = useToast();
 
   const handleLogout = async () => {
@@ -96,15 +96,14 @@ export default function AppSidebar() {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
         <SheetContent className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground sm:max-w-sm" side="left">
-            <SheetHeader>
-              <SheetTitle className="sr-only">Main Navigation</SheetTitle>
-            </SheetHeader>
-            <div className="flex h-full w-full flex-col">{sidebarContent}</div>
+          <SheetHeader>
+            <SheetTitle className="sr-only">Main Navigation</SheetTitle>
+          </SheetHeader>
+          <div className="flex h-full w-full flex-col">{sidebarContent}</div>
         </SheetContent>
       </Sheet>
-    )
+    );
   }
-
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">

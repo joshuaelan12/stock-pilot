@@ -8,7 +8,6 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    unoptimized: true, // Added to disable image optimization for static export
     remotePatterns: [
       {
         protocol: 'https',
