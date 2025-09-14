@@ -1,8 +1,9 @@
+
 'use client';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft, BarChart, FileDown } from 'lucide-react';
+import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft, BarChart, FileDown, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -28,6 +29,7 @@ const navItems = [
   { href: '/restock-wizard', label: 'Restock Wizard', icon: Wand2 },
   { href: '/analytics', label: 'Analytics', icon: BarChart },
   { href: '/reports', label: 'Reports', icon: FileDown },
+  { href: '/activity', label: 'Activity Log', icon: History },
 ];
 
 export default function AppSidebar() {
