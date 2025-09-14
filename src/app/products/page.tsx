@@ -41,7 +41,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
-// const MOCK_CURRENT_COMPANY_ID = 'comp_alpha_corp_123'; // No longer used as a fallback here
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -66,17 +65,13 @@ export default function ProductsPage() {
       setCurrentCompanyId(companyIdFromLocalStorage);
     } else {
        console.warn(`No valid companyId found in localStorage. Products page will show 'No Company Selected' state or prompt for login.`);
-       // currentCompanyId remains null (its initial state), allowing the UI to handle it.
-       // This ensures the page doesn't incorrectly default to a mock company.
+       setIsLoading(false);
     }
   }, []);
 
 
   const fetchProducts = async () => {
     if (!currentCompanyId) {
-      // This condition will be met if localStorage didn't provide a valid ID,
-      // or if currentCompanyId is explicitly set to null.
-      // The UI further down handles displaying a "No Company Selected" message.
       setIsLoading(false); 
       setProducts([]); 
       return;
@@ -94,10 +89,8 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    // This effect runs when currentCompanyId changes (e.g., after being set from localStorage)
-    // or on initial mount if currentCompanyId was already set (less likely with current setup).
     fetchProducts(); 
-  }, [currentCompanyId]); // fetchProducts is stable, so only currentCompanyId is needed here.
+  }, [currentCompanyId]);
 
   const handleAddProduct = () => {
     setSelectedProduct(null);
@@ -139,7 +132,6 @@ export default function ProductsPage() {
   };
 
   const handleProductOrStockFormSubmit = async () => {
-    // fetchProducts will use the currentCompanyId state
     await fetchProducts(); 
   };
 
@@ -160,8 +152,7 @@ export default function ProductsPage() {
           <PackageSearch className="h-16 w-16 text-muted-foreground mb-4" />
           <h2 className="text-2xl font-semibold mb-2">No Company Selected</h2>
           <p className="text-muted-foreground text-center">
-            Please log in to manage your company's products. <br/>
-            (Ensure `currentCompanyId` is set in localStorage after login for correct company data.)
+            Please log in to manage your company's products.
           </p>
       </div>
     )
@@ -238,7 +229,7 @@ export default function ProductsPage() {
               <CardDescription>
                 {searchQuery 
                   ? `Your search for "${searchQuery}" did not match any products.`
-                  : `Your company (ID: ${currentCompanyId}) doesn't have any products listed. Get started by adding one!`}
+                  : `Get started by adding a new product.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col items-center text-center">

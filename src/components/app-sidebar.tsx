@@ -1,9 +1,8 @@
-
 'use client';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation'; 
-import { LayoutDashboard, Boxes, Wand2, LogOut } from 'lucide-react'; 
+import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -25,7 +24,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/products', label: 'Products', icon: Boxes },
+  { href: '/products', label: 'Manage Products', icon: Boxes },
+  { href: '/products/actions', label: 'Product Actions', icon: ArrowRightLeft },
   { href: '/restock-wizard', label: 'Restock Wizard', icon: Wand2 },
 ];
 
@@ -95,8 +95,8 @@ export default function AppSidebar() {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
         <SheetContent className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground sm:max-w-sm" side="left">
-            <SheetHeader className="sr-only">
-                <SheetTitle>Main Navigation</SheetTitle>
+            <SheetHeader>
+              <SheetTitle className="sr-only">Main Navigation</SheetTitle>
             </SheetHeader>
             <div className="flex h-full w-full flex-col">{sidebarContent}</div>
         </SheetContent>
