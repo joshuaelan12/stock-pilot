@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation'; 
-import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft } from 'lucide-react'; 
+import { LayoutDashboard, Boxes, Wand2, LogOut, ArrowRightLeft, BarChart } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -27,6 +27,7 @@ const navItems = [
   { href: '/products', label: 'Manage Products', icon: Boxes },
   { href: '/products/actions', label: 'Product Actions', icon: ArrowRightLeft },
   { href: '/restock-wizard', label: 'Restock Wizard', icon: Wand2 },
+  { href: '/analytics', label: 'Analytics', icon: BarChart },
 ];
 
 export default function AppSidebar() {
